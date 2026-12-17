@@ -9,7 +9,7 @@
         @keypress.enter="handleAddTrack"
         @paste="handlePaste"
       />
-      <button @click="handleAddTrack" class="accent" title="Add Track">
+      <button class="accent" title="Add Track" @click="handleAddTrack">
         <img :src="PlusIcon" alt="Add" />
       </button>
     </div>

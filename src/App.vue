@@ -78,7 +78,7 @@ async function getTracksFromUrlParams() {
   const customTitles = params.getAll("t");
 
   for (const [index, videoId] of youtubeVideos.entries()) {
-    const existingTrack = tracks.asList.find(t => t.videoId === videoId);
+    const existingTrack = tracks.asList.find((t) => t.videoId === videoId);
     if (existingTrack) {
       const customTitle = customTitles[index];
       if (customTitle) {

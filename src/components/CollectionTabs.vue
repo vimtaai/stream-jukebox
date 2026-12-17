@@ -138,7 +138,9 @@ function commitRename() {
 
 function deleteCollection(id) {
   if (id === DEFAULT_COLLECTION_ID) return;
-  tracks.asList.filter((track) => track.collectionId === id).forEach((track) => tracks.delete(track.id));
+  tracks.asList
+    .filter((track) => track.collectionId === id)
+    .forEach((track) => tracks.delete(track.id));
   collections.delete(id);
   saveTracks(tracks.asMap);
   saveCollections(collections.asMap, collections.activeId);

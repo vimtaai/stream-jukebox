@@ -64,9 +64,7 @@ const refs = {
   shareDialog: useTemplateRef("shareDialog"),
 };
 
-const layoutIcon = computed(() =>
-  settings.layout === "list" ? LayoutGridIcon : LayoutListIcon,
-);
+const layoutIcon = computed(() => (settings.layout === "list" ? LayoutGridIcon : LayoutListIcon));
 
 function openShareDialog() {
   refs.shareDialog.value.open();

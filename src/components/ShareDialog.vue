@@ -10,15 +10,13 @@
     <div class="dialog" tabindex="-1" @keydown.esc.prevent="close">
       <header class="header">
         <strong class="title">Share</strong>
-        <button class="muted close" @click="close" aria-label="Close">
+        <button class="muted close" aria-label="Close" @click="close">
           <img :src="CloseIcon" alt="Close" />
         </button>
       </header>
 
       <section class="info">
-        <p>
-          Copy the link or scan the QR code below to share the current page.
-        </p>
+        <p>Copy the link or scan the QR code below to share the current page.</p>
 
         <img :src="currentQrCode" class="qrcode" alt="QR Code" />
       </section>
@@ -121,7 +119,7 @@
 </style>
 
 <script setup>
-import { ref, defineExpose, useTemplateRef, computed, watch } from "vue";
+import { ref, defineExpose, useTemplateRef, watch } from "vue";
 import { toDataURL } from "qrcode";
 
 import { tracks } from "../stores/tracks.js";
@@ -156,7 +154,7 @@ async function copyLink() {
     await navigator.clipboard.writeText(currentUrl.value);
     isCopied.value = true;
     setTimeout(() => (isCopied.value = false), 2000);
-  } catch (e) {
+  } catch {
     refs.urlInput.value.select();
   }
 }

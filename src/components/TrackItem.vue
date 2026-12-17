@@ -1,8 +1,5 @@
 <template>
-  <div
-    :class="{ track: true, playing: isPlaying, [settings.layout]: true }"
-    @click="togglePlay"
-  >
+  <div :class="{ track: true, playing: isPlaying, [settings.layout]: true }" @click="togglePlay">
     <img :src="thumbnailUrl" alt="Thumbnail" class="thumbnail" />
     <img :src="youtubeIcon" :alt="track.source" class="source" />
 
@@ -244,7 +241,7 @@ const thumbnailUrl = computed(() => {
 });
 
 onMounted(async () => {
-  const { Player, PlayerState } = await getYouTubeApi();
+  const { Player } = await getYouTubeApi();
   const parameters = {
     autoplay: 0,
     controls: 0,

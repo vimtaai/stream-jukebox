@@ -17,9 +17,7 @@ function getCurrentTrack() {
 function getTrackList() {
   const currentTrack = getCurrentTrack();
   if (!currentTrack) return [];
-  return Object.values(tracks._tracks).filter(
-    (t) => t.collectionId === currentTrack.collectionId,
-  );
+  return Object.values(tracks._tracks).filter((t) => t.collectionId === currentTrack.collectionId);
 }
 
 function updateMediaSession() {
