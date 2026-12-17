@@ -1,115 +1,71 @@
 <template>
-  <div ref="container" class="add-track">
-    <div class="input-row">
-      <input
-        ref="urlInput"
-        type="url"
-        placeholder="Paste YouTube URL..."
-        class="input"
-        @keypress.enter="handleAddTrack"
-        @paste="handlePaste"
-      />
-      <button class="accent" title="Add Track" @click="handleAddTrack">
-        <img :src="PlusIcon" alt="Add" />
-      </button>
-    </div>
-
-    <Transition name="fade">
-      <p v-if="errorMessage" ref="errorEl" :class="{ error: true, above: showAbove }">
-        {{ errorMessage }}
-      </p>
-    </Transition>
-  </div>
+  <form class="add-track" @submit.prevent="submit">
+    <input
+      ref="urlInput"
+      v-model="url"
+      type="url"
+      placeholder="Paste a YouTube link…  ( / )"
+      aria-label="YouTube link"
+      data-add-field
+      :disabled="busy"
+      @paste="handlePaste"
+      @keydown.esc="($event.target.blur(), (url = ''))"
+    />
+    <button type="submit" class="accent" title="Add sound" aria-label="Add sound" :disabled="busy">
+      <img :src="PlusIcon" alt="" />
+    </button>
+  </form>
 </template>
 
 <style scoped>
 .add-track {
-  flex-grow: 1;
-  position: relative;
-}
-
-.input-row {
   display: flex;
+  flex-grow: 1;
   gap: var(--spacing-md);
-}
-
-.error {
-  background: var(--color-negative);
-  border: 1px solid var(--color-negative-strong);
-  border-radius: var(--radius-md);
-  font-size: 0.9rem;
-  left: 0;
-  margin-top: var(--spacing-md);
-  padding: var(--spacing-sm) var(--spacing-md);
-  position: absolute;
-  top: 100%;
-  width: 100%;
-  z-index: 10;
-
-  &.above {
-    bottom: 100%;
-    margin-bottom: var(--spacing-md);
-    margin-top: 0;
-    top: auto;
-  }
-}
-
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity var(--transition-normal);
-}
-
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
 }
 </style>
 
 <script setup>
-import { ref, nextTick } from "vue";
+import { nextTick, ref, useTemplateRef } from "vue";
 
-import { addSoundFromLink } from "../core/store.js";
+import { lookUpLink } from "../core/store.js";
+import { notify, openAddSound } from "../ui.js";
 
 import PlusIcon from "../../assets/icons/plus.svg";
 
-const container = ref(null);
-const urlInput = ref(null);
-const errorEl = ref(null);
-const errorMessage = ref("");
-const showAbove = ref(false);
-let errorTimeoutId = null;
+const url = ref("");
+const busy = ref(false);
+const urlInput = useTemplateRef("urlInput");
 
-async function showError(message) {
-  errorMessage.value = message;
-  await nextTick();
-
-  const containerRect = container.value.getBoundingClientRect();
-  const errorMargin = parseFloat(getComputedStyle(errorEl.value).marginTop);
-  const errorSpace = errorEl.value.offsetHeight + errorMargin;
-  showAbove.value = containerRect.bottom + errorSpace > window.innerHeight;
-
-  clearTimeout(errorTimeoutId);
-  errorTimeoutId = setTimeout(() => (errorMessage.value = ""), 3000);
-}
-
-async function addTrack(rawUrl) {
-  if (!rawUrl) return;
-
-  const sound = await addSoundFromLink(rawUrl);
-  if (!sound) {
-    showError("This doesn't look like a valid YouTube URL.");
-    return;
+async function add(raw) {
+  const link = raw.trim();
+  if (!link || busy.value) return;
+  busy.value = true;
+  try {
+    const found = await lookUpLink(link);
+    if (!found) {
+      notify("That doesn't look like a YouTube link.", { tone: "error" });
+      return;
+    }
+    url.value = "";
+    openAddSound({ source: found.source, title: found.title, thumbnail: found.thumbnail });
+  } finally {
+    busy.value = false;
+    await nextTick();
   }
-
-  urlInput.value.value = "";
 }
 
-async function handleAddTrack() {
-  await addTrack(urlInput.value.value.trim());
+function submit() {
+  add(url.value);
 }
 
-async function handlePaste(event) {
-  const pastedText = event.clipboardData.getData("text").trim();
-  await addTrack(pastedText);
+function handlePaste(event) {
+  const text = event.clipboardData?.getData("text") ?? "";
+  if (!text.trim() || url.value.trim()) return;
+  event.preventDefault();
+  url.value = text.trim();
+  add(text);
 }
+
+defineExpose({ focus: () => urlInput.value?.focus() });
 </script>

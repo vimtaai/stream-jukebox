@@ -63,6 +63,7 @@ export function parseYouTubeUrl(input) {
 }
 
 const YT_ENDED = 0;
+const END_CHECK_MS = 250;
 let apiPromise = null;
 
 /** Loads the YouTube IFrame Player API once. */
@@ -114,6 +115,21 @@ export const youtubeProvider = {
 
     return new Promise((resolve, reject) => {
       let ready = false;
+      let endTimer = null;
+      let endReported = false;
+      // The player's own "end" setting only works on the first pass, so loops
+      // would run past it. Watch the time instead; reads source.end live so an
+      // edit applies to a sound that is already playing.
+      const checkEnd = () => {
+        if (typeof source.end !== "number") return;
+        const pastEnd = player.getCurrentTime?.() >= source.end;
+        if (pastEnd && !endReported) {
+          endReported = true;
+          events.onEnded?.();
+        } else if (!pastEnd) {
+          endReported = false;
+        }
+      };
       const player = new YT.Player(target, {
         videoId: source.id,
         width: "100%",
@@ -124,23 +140,29 @@ export const youtubeProvider = {
           playsinline: 1,
           rel: 0,
           start: source.start,
-          end: source.end,
           origin: window.location.origin,
         },
         events: {
           onReady: () => {
             ready = true;
+            endTimer = setInterval(checkEnd, END_CHECK_MS);
             events.onReady?.();
             resolve({
               play: () => player.playVideo(),
               pause: () => player.pauseVideo(),
-              seek: (seconds) => player.seekTo(seconds, true),
+              seek: (seconds) => {
+                endReported = false;
+                player.seekTo(seconds, true);
+              },
               setVolume: (volume) => player.setVolume(volume),
-              destroy: () => player.destroy(),
+              destroy: () => {
+                clearInterval(endTimer);
+                player.destroy();
+              },
             });
           },
           onStateChange: (event) => {
-            if (event.data === YT_ENDED) events.onEnded?.();
+            if (event.data === YT_ENDED && !endReported) events.onEnded?.();
           },
           onError: (event) => {
             const error = new Error(`YouTube player error ${event.data}`);

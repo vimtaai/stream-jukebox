@@ -79,6 +79,12 @@ button {
     background: var(--color-background-control-strong);
   }
 
+  /* A button with a word in it rather than an icon. */
+  &.text {
+    aspect-ratio: auto;
+    padding: 0 var(--spacing-xl);
+  }
+
   &.accent {
     background: var(--color-accent);
     border-color: var(--color-accent-strong);

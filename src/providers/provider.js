@@ -8,7 +8,8 @@
  * @typedef {object} SourceRef
  * @property {string} provider Provider id, e.g. "youtube".
  * @property {string} id Provider-specific media id.
- * @property {number} [start] Start offset in seconds, if the link carried one.
+ * @property {number} [start] Where playback starts, in seconds.
+ * @property {number} [end] Where playback ends (or loops), in seconds.
  */
 
 /**

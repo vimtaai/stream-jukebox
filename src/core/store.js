@@ -2,6 +2,13 @@ import { nextTick, reactive, watch } from "vue";
 import { loadState, saveState } from "./migrate.js";
 import { createMixer } from "./mixer.js";
 import { createSound, newId } from "./model.js";
+import {
+  moveBoard as moveBoardIn,
+  moveSound as moveSoundIn,
+  removeBoard,
+  removeSound,
+} from "./edit.js";
+import { exportBoard as exportBoardFrom, importBoard as importBoardInto } from "./board-file.js";
 import { providers, parseSource } from "../providers/index.js";
 
 const { state: initialState, migrated } = loadState(window.localStorage);
@@ -58,23 +65,43 @@ export function findSound(soundId) {
 }
 
 /**
+ * Looks up a pasted link without adding anything.
+ * @param {string} input
+ * @returns {Promise<{ source: import("../providers/provider.js").SourceRef,
+ *   title?: string, thumbnail?: string } | null>} null if the link is not understood.
+ */
+export async function lookUpLink(input) {
+  const source = parseSource(input);
+  if (!source) return null;
+  const metadata = await providers[source.provider].fetchMetadata(source);
+  return { source, ...metadata };
+}
+
+/**
+ * Adds a sound to the active board (or the board named in the fields).
+ * @param {Omit<Partial<import("./model.js").Sound>, "source"> &
+ *   { source: import("../providers/provider.js").SourceRef }} fields
+ */
+export function addSound(fields) {
+  const sound = createSound({ boardId: state.activeBoardId, ...fields });
+  state.sounds.push(sound);
+  return sound;
+}
+
+/**
  * Adds a sound from a pasted link to the active board.
  * @param {string} input
  * @param {{ title?: string }} [overrides]
  * @returns {Promise<import("./model.js").Sound | null>} null if the link is not understood.
  */
 export async function addSoundFromLink(input, overrides = {}) {
-  const source = parseSource(input);
-  if (!source) return null;
-  const metadata = await providers[source.provider].fetchMetadata(source);
-  const sound = createSound({
-    boardId: state.activeBoardId,
-    source,
-    title: overrides.title || metadata.title || "Untitled",
-    thumbnail: metadata.thumbnail,
+  const found = await lookUpLink(input);
+  if (!found) return null;
+  return addSound({
+    source: found.source,
+    title: overrides.title || found.title || "Untitled",
+    thumbnail: found.thumbnail,
   });
-  state.sounds.push(sound);
-  return sound;
 }
 
 export function updateSound(soundId, changes) {
@@ -82,8 +109,39 @@ export function updateSound(soundId, changes) {
   if (sound) Object.assign(sound, changes);
 }
 
+/**
+ * Things that can be undone, newest last.
+ * @type {{ entries: { id: string, label: string, restore: () => void }[] }}
+ */
+export const history = reactive({ entries: [] });
+const HISTORY_LIMIT = 30;
+
+function remember(label, restore) {
+  const entry = { id: newId(), label, restore };
+  history.entries.push(entry);
+  if (history.entries.length > HISTORY_LIMIT) history.entries.shift();
+  return entry;
+}
+
+/** Undoes the newest change, or the one with the given id. */
+export function undo(entryId) {
+  const index = entryId
+    ? history.entries.findIndex((e) => e.id === entryId)
+    : history.entries.length - 1;
+  if (index < 0) return null;
+  const [entry] = history.entries.splice(index, 1);
+  entry.restore();
+  return entry;
+}
+
 export function deleteSound(soundId) {
-  state.sounds = state.sounds.filter((s) => s.id !== soundId);
+  const title = findSound(soundId)?.title;
+  const restore = removeSound(state, soundId);
+  return restore ? remember(`Deleted "${title}"`, restore) : null;
+}
+
+export function moveSound(soundId, toIndex) {
+  return moveSoundIn(state, soundId, toIndex);
 }
 
 export function addBoard(name = "New board") {
@@ -99,12 +157,36 @@ export function renameBoard(boardId, name) {
 }
 
 export function deleteBoard(boardId) {
-  if (state.boards.length <= 1) return;
-  state.sounds = state.sounds.filter((s) => s.boardId !== boardId);
-  state.boards = state.boards.filter((b) => b.id !== boardId);
-  if (state.activeBoardId === boardId) state.activeBoardId = state.boards[0].id;
+  const name = state.boards.find((b) => b.id === boardId)?.name;
+  const restore = removeBoard(state, boardId);
+  return restore ? remember(`Deleted board "${name}"`, restore) : null;
+}
+
+export function moveBoard(boardId, toIndex) {
+  return moveBoardIn(state, boardId, toIndex);
 }
 
 export function setActiveBoard(boardId) {
   if (state.boards.some((b) => b.id === boardId)) state.activeBoardId = boardId;
+}
+
+/** Switches to the board before (-1) or after (+1) the active one. */
+export function stepBoard(delta) {
+  const index = state.boards.findIndex((b) => b.id === state.activeBoardId);
+  const next = state.boards[(index + delta + state.boards.length) % state.boards.length];
+  if (next) state.activeBoardId = next.id;
+}
+
+export function exportBoard(boardId = state.activeBoardId) {
+  return exportBoardFrom(state, boardId);
+}
+
+/** @param {{ name: string, sounds: import("./board-file.js").BoardFileSound[] }} parsed */
+export function importBoard(parsed) {
+  const board = importBoardInto(state, parsed);
+  const restore = () => {
+    removeBoard(state, board.id);
+  };
+  remember(`Imported board "${board.name}"`, restore);
+  return board;
 }

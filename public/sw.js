@@ -2,7 +2,7 @@
 // pick up fresh content (see the controllerchange reload in src/main.js) -
 // the browser only re-checks for updates when this file's bytes change.
 // eslint-disable-next-line no-unused-vars -- only exists to change the file bytes
-const VERSION = 2;
+const VERSION = 3;
 
 self.addEventListener("install", () => {
   self.skipWaiting();

@@ -1,17 +1,20 @@
 <template>
   <div class="layout">
-    <CollectionTabs class="tabs" />
-    <main class="content">
-      <TrackList />
-    </main>
+    <BoardTabs class="tabs" />
     <section class="menu">
       <AddTrack />
-      <ActionsMenu />
+      <BoardActions />
     </section>
+    <main class="content">
+      <SoundList />
+    </main>
     <aside class="side">
       <ChannelStrip />
       <NowPlaying />
     </aside>
+    <SoundDialog />
+    <ShortcutsDialog />
+    <AppToast />
   </div>
 </template>
 
@@ -23,10 +26,10 @@
   max-width: 800px;
   grid-template-areas:
     "tabs"
+    "menu"
     "content"
-    "side"
-    "menu";
-  grid-template-rows: auto 1fr minmax(0, 40%) auto;
+    "side";
+  grid-template-rows: auto auto 1fr minmax(0, 40%);
 }
 
 .tabs {
@@ -51,23 +54,23 @@
 }
 
 .menu {
-  align-items: flex-end;
+  align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: var(--spacing-lg);
   grid-area: menu;
   justify-content: space-between;
-  padding: var(--spacing-lg);
-  padding-bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom, 0px));
+  padding: var(--spacing-lg) var(--spacing-lg) 0;
 }
 
 @media (min-width: 960px) {
   .layout {
     grid-template-areas:
       "tabs side"
-      "content side"
-      "menu side";
+      "menu side"
+      "content side";
     grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr;
     max-width: 1280px;
   }
 
@@ -82,14 +85,19 @@
 import { onMounted } from "vue";
 
 import { state, addSoundFromLink } from "./core/store.js";
+import { useShortcuts } from "./shortcuts.js";
 
 import AddTrack from "./components/AddTrack.vue";
-import TrackList from "./components/TrackList.vue";
-import ActionsMenu from "./components/ActionsMenu.vue";
-import CollectionTabs from "./components/CollectionTabs.vue";
+import AppToast from "./components/AppToast.vue";
+import BoardActions from "./components/BoardActions.vue";
+import BoardTabs from "./components/BoardTabs.vue";
 import ChannelStrip from "./components/ChannelStrip.vue";
 import NowPlaying from "./components/NowPlaying.vue";
+import ShortcutsDialog from "./components/ShortcutsDialog.vue";
+import SoundDialog from "./components/SoundDialog.vue";
+import SoundList from "./components/SoundList.vue";
 
+useShortcuts();
 onMounted(importFromUrlParams);
 
 /** Imports tracks from a share link (?yt=<id>&t=<title>) into the active board. */

@@ -39,6 +39,7 @@ export const CHANNEL_DEFAULTS = {
  * @property {boolean} loop
  * @property {number} fadeIn Seconds.
  * @property {number} fadeOut Seconds.
+ * @property {string} [hotkey] One letter or digit that toggles the sound.
  */
 
 /**
