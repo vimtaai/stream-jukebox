@@ -1,0 +1,195 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMixer } from "./mixer.js";
+import { createDefaultState, createSound } from "./model.js";
+
+function fakeProvider() {
+  const players = {};
+  return {
+    players,
+    provider: {
+      id: "fake",
+      parse: () => null,
+      fetchMetadata: async () => ({}),
+      createPlayer: async (source, container, events) => {
+        const player = {
+          events,
+          playing: false,
+          volume: null,
+          volumes: [],
+          seeks: [],
+          destroyed: false,
+          play: vi.fn(() => (player.playing = true)),
+          pause: vi.fn(() => (player.playing = false)),
+          seek: (s) => player.seeks.push(s),
+          setVolume: (v) => {
+            player.volume = v;
+            player.volumes.push(v);
+          },
+          destroy: () => (player.destroyed = true),
+        };
+        players[source.id] = player;
+        return player;
+      },
+    },
+  };
+}
+
+function setup() {
+  const state = createDefaultState();
+  const board = state.boards[0].id;
+  const add = (id, channel, extra = {}) => {
+    const sound = createSound({
+      boardId: board,
+      source: { provider: "fake", id },
+      channel,
+      ...extra,
+    });
+    sound.id = id;
+    state.sounds.push(sound);
+    return sound;
+  };
+  const { provider, players } = fakeProvider();
+  const mixer = createMixer({
+    state,
+    providers: { fake: provider },
+    createContainer: () => ({}),
+    removeContainer: () => {},
+  });
+  return { state, add, mixer, players };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe("mixer", () => {
+  it("fades a sound in to its effective volume", async () => {
+    const { add, mixer, players, state } = setup();
+    add("m1", "music", { volume: 50, fadeIn: 2 });
+    state.channels.music.volume = 80;
+    await mixer.play("m1");
+    expect(players.m1.playing).toBe(true);
+    expect(players.m1.volume).toBe(0);
+    vi.advanceTimersByTime(1000);
+    expect(players.m1.volume).toBe(20);
+    vi.advanceTimersByTime(1000);
+    expect(players.m1.volume).toBe(40); // 50% sound x 80% channel
+    expect(mixer.voices.m1.status).toBe("playing");
+  });
+
+  it("crossfades music: a new track fades the old one out", async () => {
+    const { add, mixer, players } = setup();
+    add("m1", "music", { fadeIn: 0, fadeOut: 2 });
+    add("m2", "music", { fadeIn: 2 });
+    await mixer.play("m1");
+    await mixer.play("m2");
+    expect(mixer.voices.m1.status).toBe("stopping");
+    vi.advanceTimersByTime(1000);
+    expect(players.m1.volume).toBe(40);
+    expect(players.m2.volume).toBe(40);
+    vi.advanceTimersByTime(1100);
+    expect(players.m1.destroyed).toBe(true);
+    expect(mixer.voices.m1).toBeUndefined();
+    expect(players.m2.volume).toBe(80);
+  });
+
+  it("layers ambience with music", async () => {
+    const { add, mixer, players } = setup();
+    add("m1", "music", { fadeIn: 0 });
+    add("a1", "ambience", { fadeIn: 0 });
+    add("a2", "ambience", { fadeIn: 0, volume: 50 });
+    await Promise.all([mixer.play("m1"), mixer.play("a1"), mixer.play("a2")]);
+    expect(Object.keys(mixer.voices).sort()).toEqual(["a1", "a2", "m1"]);
+    expect([players.m1.volume, players.a1.volume, players.a2.volume]).toEqual([80, 60, 30]);
+  });
+
+  it("applies channel, master and mute changes on refresh", async () => {
+    const { add, mixer, players, state } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    await mixer.play("a1");
+    state.masterVolume = 50;
+    mixer.refreshVolumes();
+    expect(players.a1.volume).toBe(30);
+    state.channels.ambience.muted = true;
+    mixer.refreshVolumes();
+    expect(players.a1.volume).toBe(0);
+  });
+
+  it("loops a looping sound and drops a one-shot when it ends", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0, source: { provider: "fake", id: "a1", start: 7 } });
+    add("e1", "effects");
+    await mixer.play("a1");
+    await mixer.play("e1");
+    players.a1.events.onEnded();
+    expect(players.a1.seeks).toEqual([7]);
+    expect(players.a1.play).toHaveBeenCalledTimes(2);
+    players.e1.events.onEnded();
+    expect(players.e1.destroyed).toBe(true);
+    expect(mixer.voices.e1).toBeUndefined();
+  });
+
+  it("toggle stops a playing sound and resumes one that is fading out", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0, fadeOut: 2 });
+    await mixer.toggle("a1");
+    mixer.toggle("a1");
+    expect(mixer.voices.a1.status).toBe("stopping");
+    vi.advanceTimersByTime(1000);
+    await mixer.toggle("a1");
+    expect(mixer.voices.a1.status).toBe("playing");
+    vi.advanceTimersByTime(5000);
+    expect(players.a1.destroyed).toBe(false);
+  });
+
+  it("restarts an effect that is already playing", async () => {
+    const { add, mixer, players } = setup();
+    add("e1", "effects");
+    await mixer.play("e1");
+    await mixer.play("e1");
+    expect(players.e1.seeks).toEqual([0]);
+  });
+
+  it("cleans up a sound stopped while it was loading", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience");
+    const pending = mixer.play("a1");
+    mixer.stop("a1");
+    await pending;
+    expect(players.a1).toBeUndefined();
+    expect(mixer.voices.a1).toBeUndefined();
+  });
+
+  it("destroys a player that finishes loading after a stop", async () => {
+    const { add, mixer, state } = setup();
+    add("a1", "ambience");
+    let finishLoading;
+    const player = { play: vi.fn(), setVolume: vi.fn(), destroy: vi.fn() };
+    const slowProvider = {
+      createPlayer: () => new Promise((resolve) => (finishLoading = () => resolve(player))),
+    };
+    const slowMixer = createMixer({
+      state,
+      providers: { fake: slowProvider },
+      createContainer: () => ({}),
+      removeContainer: () => {},
+    });
+    const pending = slowMixer.play("a1");
+    await vi.waitFor(() => expect(finishLoading).toBeTypeOf("function"));
+    slowMixer.stop("a1");
+    finishLoading();
+    await pending;
+    expect(player.destroy).toHaveBeenCalled();
+    expect(player.play).not.toHaveBeenCalled();
+    expect(slowMixer.voices.a1).toBeUndefined();
+    expect(mixer.voices.a1).toBeUndefined();
+  });
+
+  it("prunes voices of deleted sounds", async () => {
+    const { add, mixer, players, state } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    await mixer.play("a1");
+    state.sounds = [];
+    mixer.prune();
+    expect(players.a1.destroyed).toBe(true);
+  });
+});

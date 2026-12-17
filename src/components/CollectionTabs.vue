@@ -1,11 +1,11 @@
 <template>
   <nav class="collection-tabs">
-    <template v-if="collections.asList.length > 1">
+    <template v-if="state.boards.length > 1">
       <button
-        v-for="collection in collections.asList"
+        v-for="collection in state.boards"
         :key="collection.id"
         type="button"
-        :class="{ tab: true, active: collection.id === collections.activeId }"
+        :class="{ tab: true, active: collection.id === state.activeBoardId }"
         @click="selectCollection(collection.id)"
       >
         <span
@@ -24,25 +24,24 @@
 
     <div class="tools">
       <button
-        v-if="collections.asList.length > 1"
+        v-if="state.boards.length > 1"
         type="button"
-        title="Rename Collection"
-        @click="startRename(collections.activeId)"
+        title="Rename Board"
+        @click="startRename(state.activeBoardId)"
       >
         <img :src="editIcon" alt="Rename" />
       </button>
       <button
-        v-if="collections.asList.length > 1"
+        v-if="state.boards.length > 1"
         type="button"
         class="negative"
-        title="Delete Collection"
-        :disabled="collections.activeId === DEFAULT_COLLECTION_ID"
-        @click="deleteCollection(collections.activeId)"
+        title="Delete Board"
+        @click="deleteCollection(state.activeBoardId)"
       >
         <img :src="trashIcon" alt="Delete" />
       </button>
-      <button type="button" class="accent" title="New Collection" @click="createCollection">
-        <img :src="plusIcon" alt="New Collection" />
+      <button type="button" class="accent" title="New Board" @click="createCollection">
+        <img :src="plusIcon" alt="New Board" />
       </button>
     </div>
   </nav>
@@ -103,9 +102,7 @@
 <script setup>
 import { ref, nextTick } from "vue";
 
-import { tracks } from "../stores/tracks.js";
-import { collections, DEFAULT_COLLECTION_ID } from "../stores/collections.js";
-import { saveTracks, saveCollections } from "../services/storage.js";
+import { state, addBoard, deleteBoard, renameBoard, setActiveBoard } from "../core/store.js";
 
 import plusIcon from "../../assets/icons/plus.svg";
 import editIcon from "../../assets/icons/edit.svg";
@@ -115,9 +112,7 @@ const editingId = ref(null);
 const editEl = ref(null);
 
 function selectCollection(id) {
-  if (id === collections.activeId) return;
-  collections.setActive(id);
-  saveCollections(collections.asMap, collections.activeId);
+  setActiveBoard(id);
 }
 
 async function startRename(id) {
@@ -128,29 +123,19 @@ async function startRename(id) {
 
 function commitRename() {
   if (!editingId.value) return;
-  const name = editEl.value?.innerText.trim();
-  if (name) {
-    collections.rename(editingId.value, name);
-  }
+  renameBoard(editingId.value, editEl.value?.innerText.trim());
   editingId.value = null;
-  saveCollections(collections.asMap, collections.activeId);
 }
 
 function deleteCollection(id) {
-  if (id === DEFAULT_COLLECTION_ID) return;
-  tracks.asList
-    .filter((track) => track.collectionId === id)
-    .forEach((track) => tracks.delete(track.id));
-  collections.delete(id);
-  saveTracks(tracks.asMap);
-  saveCollections(collections.asMap, collections.activeId);
+  const board = state.boards.find((b) => b.id === id);
+  const count = state.sounds.filter((s) => s.boardId === id).length;
+  if (!window.confirm(`Delete "${board?.name}" and its ${count} sound(s)?`)) return;
+  deleteBoard(id);
 }
 
 async function createCollection() {
-  const id = crypto.randomUUID();
-  collections.add({ id, name: "New Collection" });
-  collections.setActive(id);
-  saveCollections(collections.asMap, collections.activeId);
-  await startRename(id);
+  const board = addBoard();
+  await startRename(board.id);
 }
 </script>

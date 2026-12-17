@@ -50,7 +50,7 @@
 
 <script setup>
 import { ref, useTemplateRef, computed } from "vue";
-import { settings } from "../stores/settings.js";
+import { state } from "../core/store.js";
 import ShareDialog from "./ShareDialog.vue";
 
 import CloseIcon from "../../assets/icons/close.svg";
@@ -64,7 +64,9 @@ const refs = {
   shareDialog: useTemplateRef("shareDialog"),
 };
 
-const layoutIcon = computed(() => (settings.layout === "list" ? LayoutGridIcon : LayoutListIcon));
+const layoutIcon = computed(() =>
+  state.settings.layout === "list" ? LayoutGridIcon : LayoutListIcon,
+);
 
 function openShareDialog() {
   refs.shareDialog.value.open();
@@ -75,6 +77,6 @@ function toggleActions() {
 }
 
 function toggleLayout() {
-  settings.toggleLayout();
+  state.settings.layout = state.settings.layout === "list" ? "grid" : "list";
 }
 </script>

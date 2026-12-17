@@ -61,3 +61,97 @@ export function parseYouTubeUrl(input) {
   if (start !== undefined) source.start = start;
   return source;
 }
+
+const YT_ENDED = 0;
+let apiPromise = null;
+
+/** Loads the YouTube IFrame Player API once. */
+function loadApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  apiPromise ??= new Promise((resolve, reject) => {
+    const previous = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      previous?.();
+      resolve(window.YT);
+    };
+    const script = document.createElement("script");
+    script.src = "https://www.youtube.com/iframe_api";
+    script.onerror = () => {
+      apiPromise = null;
+      reject(new Error("Could not load the YouTube player"));
+    };
+    document.head.append(script);
+  });
+  return apiPromise;
+}
+
+/** @type {import("./provider.js").Provider} */
+export const youtubeProvider = {
+  id: "youtube",
+
+  parse: parseYouTubeUrl,
+
+  async fetchMetadata(source) {
+    const watchUrl = `https://www.youtube.com/watch?v=${source.id}`;
+    const thumbnail = `https://i.ytimg.com/vi/${source.id}/hqdefault.jpg`;
+    try {
+      const response = await fetch(
+        `https://www.youtube.com/oembed?url=${encodeURIComponent(watchUrl)}&format=json`,
+      );
+      if (!response.ok) throw new Error(`oEmbed answered ${response.status}`);
+      const data = await response.json();
+      return { title: data.title, thumbnail: data.thumbnail_url ?? thumbnail };
+    } catch (error) {
+      console.warn("Could not fetch YouTube metadata:", error);
+      return { thumbnail };
+    }
+  },
+
+  async createPlayer(source, container, events) {
+    const YT = await loadApi();
+    const target = document.createElement("div");
+    container.append(target);
+
+    return new Promise((resolve, reject) => {
+      let ready = false;
+      const player = new YT.Player(target, {
+        videoId: source.id,
+        width: "100%",
+        height: "100%",
+        playerVars: {
+          autoplay: 0,
+          controls: 1,
+          playsinline: 1,
+          rel: 0,
+          start: source.start,
+          end: source.end,
+          origin: window.location.origin,
+        },
+        events: {
+          onReady: () => {
+            ready = true;
+            events.onReady?.();
+            resolve({
+              play: () => player.playVideo(),
+              pause: () => player.pauseVideo(),
+              seek: (seconds) => player.seekTo(seconds, true),
+              setVolume: (volume) => player.setVolume(volume),
+              destroy: () => player.destroy(),
+            });
+          },
+          onStateChange: (event) => {
+            if (event.data === YT_ENDED) events.onEnded?.();
+          },
+          onError: (event) => {
+            const error = new Error(`YouTube player error ${event.data}`);
+            if (ready) events.onError?.(error);
+            else {
+              player.destroy();
+              reject(error);
+            }
+          },
+        },
+      });
+    });
+  },
+};

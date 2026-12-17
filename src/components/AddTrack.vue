@@ -68,10 +68,7 @@
 <script setup>
 import { ref, nextTick } from "vue";
 
-import { tracks } from "../stores/tracks.js";
-import { collections } from "../stores/collections.js";
-import { saveTracks } from "../services/storage.js";
-import { extractVideoId, fetchVideoMetadata } from "../services/youtube.js";
+import { addSoundFromLink } from "../core/store.js";
 
 import PlusIcon from "../../assets/icons/plus.svg";
 
@@ -98,17 +95,12 @@ async function showError(message) {
 async function addTrack(rawUrl) {
   if (!rawUrl) return;
 
-  const videoId = extractVideoId(rawUrl);
-
-  if (!videoId) {
+  const sound = await addSoundFromLink(rawUrl);
+  if (!sound) {
     showError("This doesn't look like a valid YouTube URL.");
     return;
   }
 
-  const trackData = await fetchVideoMetadata(rawUrl);
-  trackData.collectionId = collections.activeId;
-  tracks.add(trackData);
-  saveTracks(tracks.asMap);
   urlInput.value.value = "";
 }
 

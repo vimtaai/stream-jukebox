@@ -122,7 +122,7 @@
 import { ref, defineExpose, useTemplateRef, watch } from "vue";
 import { toDataURL } from "qrcode";
 
-import { tracks } from "../stores/tracks.js";
+import { state, activeSounds } from "../core/store.js";
 
 import copyIcon from "../../assets/icons/copy.svg";
 import checkIcon from "../../assets/icons/check.svg";
@@ -136,10 +136,14 @@ const isCopied = ref(false);
 const currentUrl = ref("");
 const currentQrCode = ref("");
 
-watch(tracks, async () => {
-  currentUrl.value = getShareUrl();
-  currentQrCode.value = await getQrCode();
-});
+watch(
+  state,
+  async () => {
+    currentUrl.value = getShareUrl();
+    currentQrCode.value = await getQrCode();
+  },
+  { deep: true, immediate: true },
+);
 
 async function open() {
   isOpened.value = true;
@@ -163,9 +167,10 @@ function getShareUrl() {
   const { origin, pathname } = window.location;
   const currentUrl = new URL(origin + pathname);
 
-  for (const track of tracks.asList) {
-    currentUrl.searchParams.append("yt", track.videoId);
-    currentUrl.searchParams.append("t", track.title);
+  for (const sound of activeSounds()) {
+    if (sound.source.provider !== "youtube") continue;
+    currentUrl.searchParams.append("yt", sound.source.id);
+    currentUrl.searchParams.append("t", sound.title);
   }
 
   return currentUrl.toString();

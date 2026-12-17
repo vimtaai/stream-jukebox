@@ -1,9 +1,9 @@
 <template>
-  <section :class="{ tracks: true, [settings.layout]: true }">
-    <TrackItem v-for="track in activeTracks" :key="track.id" :track="track" />
+  <section :class="{ tracks: true, [state.settings.layout]: true }">
+    <TrackItem v-for="sound in sounds" :key="sound.id" :sound="sound" />
+    <p v-if="sounds.length === 0" class="empty">Paste a YouTube link below to add a sound.</p>
   </section>
 </template>
-
 <style scoped>
 .tracks {
   align-items: start;
@@ -15,6 +15,12 @@
     grid-template-columns: 1fr;
   }
 
+  .empty {
+    color: var(--color-text-light);
+    padding: var(--spacing-xl);
+    text-align: center;
+  }
+
   &.grid {
     grid-template-columns: repeat(auto-fit, minmax(100px, max-content));
   }
@@ -23,13 +29,8 @@
 
 <script setup>
 import { computed } from "vue";
-
 import TrackItem from "./TrackItem.vue";
-import { tracks } from "../stores/tracks";
-import { settings } from "../stores/settings";
-import { collections } from "../stores/collections";
+import { state, activeSounds } from "../core/store.js";
 
-const activeTracks = computed(() =>
-  tracks.asList.filter((track) => track.collectionId === collections.activeId),
-);
+const sounds = computed(() => activeSounds());
 </script>

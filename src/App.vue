@@ -1,6 +1,6 @@
 <template>
   <div class="layout">
-    <CollectionTabs />
+    <CollectionTabs class="tabs" />
     <main class="content">
       <TrackList />
     </main>
@@ -8,6 +8,10 @@
       <AddTrack />
       <ActionsMenu />
     </section>
+    <aside class="side">
+      <ChannelStrip />
+      <NowPlaying />
+    </aside>
   </div>
 </template>
 
@@ -17,90 +21,101 @@
   height: var(--app-height, 100dvh);
   margin: 0 auto;
   max-width: 800px;
-  grid-template-rows:
-    auto
-    1fr
-    auto
-    env(keyboard-inset-height, 0px);
+  grid-template-areas:
+    "tabs"
+    "content"
+    "side"
+    "menu";
+  grid-template-rows: auto 1fr minmax(0, 40%) auto;
+}
+
+.tabs {
+  grid-area: tabs;
 }
 
 .content {
+  grid-area: content;
   min-height: 0;
   overflow-y: auto;
+}
+
+.side {
+  border-top: 3px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-xl);
+  grid-area: side;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--spacing-lg);
 }
 
 .menu {
   align-items: flex-end;
   display: flex;
   gap: var(--spacing-lg);
+  grid-area: menu;
   justify-content: space-between;
   padding: var(--spacing-lg);
   padding-bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 960px) {
+  .layout {
+    grid-template-areas:
+      "tabs side"
+      "content side"
+      "menu side";
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+    grid-template-rows: auto 1fr auto;
+    max-width: 1280px;
+  }
+
+  .side {
+    border-left: 3px solid var(--color-border);
+    border-top: none;
+  }
 }
 </style>
 
 <script setup>
 import { onMounted } from "vue";
 
-import { tracks } from "./stores/tracks.js";
-import { collections, DEFAULT_COLLECTION_ID } from "./stores/collections.js";
-import { loadSavedTracks, saveTracks, loadSavedCollections } from "./services/storage.js";
-import { fetchVideoMetadata } from "./services/youtube.js";
+import { state, addSoundFromLink } from "./core/store.js";
 
 import AddTrack from "./components/AddTrack.vue";
 import TrackList from "./components/TrackList.vue";
 import ActionsMenu from "./components/ActionsMenu.vue";
 import CollectionTabs from "./components/CollectionTabs.vue";
+import ChannelStrip from "./components/ChannelStrip.vue";
+import NowPlaying from "./components/NowPlaying.vue";
 
-onMounted(async () => {
-  const savedCollections = loadSavedCollections();
-  collections.set(savedCollections.collections, savedCollections.activeId);
+onMounted(importFromUrlParams);
 
-  const savedTracks = loadSavedTracks();
-  let migrated = false;
-  for (const track of Object.values(savedTracks)) {
-    if (!track.collectionId) {
-      track.collectionId = DEFAULT_COLLECTION_ID;
-      migrated = true;
-    }
-  }
-  tracks.set(savedTracks);
-  if (migrated) {
-    saveTracks(tracks.asMap);
-  }
-
-  await getTracksFromUrlParams();
-});
-
-async function getTracksFromUrlParams() {
+/** Imports tracks from a share link (?yt=<id>&t=<title>) into the active board. */
+async function importFromUrlParams() {
   const params = new URLSearchParams(window.location.search);
-  const youtubeVideos = params.getAll("yt");
-  const customTitles = params.getAll("t");
+  const videoIds = params.getAll("yt");
+  const titles = params.getAll("t");
+  if (videoIds.length === 0) return;
 
-  for (const [index, videoId] of youtubeVideos.entries()) {
-    const existingTrack = tracks.asList.find((t) => t.videoId === videoId);
-    if (existingTrack) {
-      const customTitle = customTitles[index];
-      if (customTitle) {
-        tracks.update(existingTrack.id, { title: customTitle });
-      }
+  for (const [index, videoId] of videoIds.entries()) {
+    const title = titles[index];
+    const existing = state.sounds.find(
+      (s) =>
+        s.boardId === state.activeBoardId &&
+        s.source.provider === "youtube" &&
+        s.source.id === videoId,
+    );
+    if (existing) {
+      if (title) existing.title = title;
       continue;
     }
-
-    const url = `https://www.youtube.com/watch?v=${videoId}`;
-    const trackData = await fetchVideoMetadata(url);
-    trackData.collectionId = collections.activeId;
-    const customTitle = customTitles[index];
-    if (customTitle) {
-      trackData.title = customTitle;
-    }
-    tracks.add(trackData);
+    await addSoundFromLink(`https://youtu.be/${videoId}`, { title });
   }
 
-  saveTracks(tracks.asMap);
-
-  const newUrl = new URL(window.location.href);
-  newUrl.search = "";
-  window.history.replaceState(null, "", newUrl.toString());
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.search = "";
+  window.history.replaceState(null, "", cleanUrl.toString());
 }
 </script>
