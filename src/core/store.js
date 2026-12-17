@@ -9,7 +9,9 @@ import {
   removeSound,
 } from "./edit.js";
 import { exportBoard as exportBoardFrom, importBoard as importBoardInto } from "./board-file.js";
+import { captureSounds, planScene } from "./scenes.js";
 import { providers, parseSource } from "../providers/index.js";
+import { notify } from "../ui.js";
 
 const { state: initialState, migrated } = loadState(window.localStorage);
 
@@ -33,7 +35,7 @@ export const mixer = createMixer({
   state,
   providers,
   voices: reactive({}),
-  // The NowPlaying component renders a visible slot for each voice; wait for it.
+  // The PlayerDock component renders a visible slot for each voice; wait for it.
   createContainer: async (soundId) => {
     await nextTick();
     const slot = document.querySelector(`[data-player-slot="${CSS.escape(soundId)}"]`);
@@ -41,6 +43,12 @@ export const mixer = createMixer({
     return slot;
   },
   removeContainer: () => {},
+  onFailed: (soundId) => {
+    const title = findSound(soundId)?.title ?? "that sound";
+    notify(`Couldn't play "${title}". The video may be private or blocked from embedding.`, {
+      tone: "error",
+    });
+  },
 });
 
 watch(
@@ -58,6 +66,16 @@ watch(
 
 export function activeSounds() {
   return state.sounds.filter((s) => s.boardId === state.activeBoardId);
+}
+
+/** Ids of the sounds playing or loading now. */
+export function activeIds() {
+  return Object.keys(mixer.voices).filter((id) => mixer.isActive(id));
+}
+
+/** @param {"play" | "edit"} mode */
+export function setMode(mode) {
+  state.settings.mode = mode;
 }
 
 export function findSound(soundId) {
@@ -91,7 +109,7 @@ export function addSound(fields) {
 /**
  * Adds a sound from a pasted link to the active board.
  * @param {string} input
- * @param {{ title?: string }} [overrides]
+ * @param {{ title?: string, channel?: import("./model.js").ChannelId }} [overrides]
  * @returns {Promise<import("./model.js").Sound | null>} null if the link is not understood.
  */
 export async function addSoundFromLink(input, overrides = {}) {
@@ -99,9 +117,21 @@ export async function addSoundFromLink(input, overrides = {}) {
   if (!found) return null;
   return addSound({
     source: found.source,
-    title: overrides.title || found.title || "Untitled",
     thumbnail: found.thumbnail,
+    ...overrides,
+    title: overrides.title || found.title || "Untitled",
   });
+}
+
+/** Adds a copy of a sound right after it, without its hotkey. */
+export function duplicateSound(soundId) {
+  const index = state.sounds.findIndex((s) => s.id === soundId);
+  if (index < 0) return null;
+  const copy = JSON.parse(JSON.stringify(state.sounds[index]));
+  delete copy.hotkey;
+  Object.assign(copy, { id: newId(), title: `${copy.title} (copy)` });
+  state.sounds.splice(index + 1, 0, copy);
+  return copy;
 }
 
 export function updateSound(soundId, changes) {
@@ -175,6 +205,48 @@ export function stepBoard(delta) {
   const index = state.boards.findIndex((b) => b.id === state.activeBoardId);
   const next = state.boards[(index + delta + state.boards.length) % state.boards.length];
   if (next) state.activeBoardId = next.id;
+}
+
+/** The active board's scenes, in order. */
+export function boardScenes() {
+  return state.scenes.filter((s) => s.boardId === state.activeBoardId);
+}
+
+/**
+ * Saves what is playing on the active board as a new scene.
+ * @returns {import("./model.js").Scene | null} null when nothing plays.
+ */
+export function saveScene(name) {
+  const sounds = captureSounds(activeSounds(), (id) => mixer.isActive(id));
+  if (sounds.length === 0) return null;
+  const scene = { id: newId(), boardId: state.activeBoardId, name: name || "New scene", sounds };
+  state.scenes.push(scene);
+  return scene;
+}
+
+/** Starts a scene's sounds at its volumes and fades out everything else. */
+export function recallScene(sceneId) {
+  const scene = state.scenes.find((s) => s.id === sceneId);
+  if (!scene) return;
+  const plan = planScene(scene, state.sounds, activeIds());
+  for (const [soundId, volume] of plan.volumes) updateSound(soundId, { volume });
+  for (const soundId of plan.stop) mixer.stop(soundId);
+  for (const soundId of plan.start) mixer.play(soundId);
+}
+
+export function renameScene(sceneId, name) {
+  const scene = state.scenes.find((s) => s.id === sceneId);
+  if (scene && name) scene.name = name;
+}
+
+export function deleteScene(sceneId) {
+  const index = state.scenes.findIndex((s) => s.id === sceneId);
+  if (index < 0) return null;
+  const [scene] = state.scenes.splice(index, 1);
+  return remember(`Deleted scene "${scene.name}"`, () => {
+    if (state.scenes.includes(scene)) return;
+    state.scenes.splice(Math.min(index, state.scenes.length), 0, scene);
+  });
 }
 
 export function exportBoard(boardId = state.activeBoardId) {

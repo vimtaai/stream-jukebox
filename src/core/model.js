@@ -5,10 +5,10 @@
 
 export const SCHEMA_VERSION = 1;
 
-/** @typedef {"music" | "ambience" | "effects"} ChannelId */
+/** @typedef {"music" | "ambience"} ChannelId */
 
 /** @type {ChannelId[]} */
-export const CHANNEL_IDS = ["music", "ambience", "effects"];
+export const CHANNEL_IDS = ["music", "ambience"];
 
 /**
  * How each channel behaves.
@@ -18,8 +18,21 @@ export const CHANNEL_IDS = ["music", "ambience", "effects"];
 export const CHANNEL_DEFAULTS = {
   music: { label: "Music", exclusive: true, loop: true, fadeIn: 2, fadeOut: 2 },
   ambience: { label: "Ambience", exclusive: false, loop: true, fadeIn: 3, fadeOut: 3 },
-  effects: { label: "Effects", exclusive: false, loop: false, fadeIn: 0, fadeOut: 0.5 },
 };
+
+/**
+ * Turns a stored channel id into a current one. The Effects channel was
+ * removed; its sounds join Ambience, which also lets several play at once.
+ * @param {unknown} channel
+ * @returns {ChannelId}
+ */
+export function normalizeChannel(channel) {
+  return CHANNEL_IDS.includes(/** @type {any} */ (channel))
+    ? /** @type {ChannelId} */ (channel)
+    : channel === "effects"
+      ? "ambience"
+      : "music";
+}
 
 /**
  * @typedef {object} Board
@@ -40,6 +53,16 @@ export const CHANNEL_DEFAULTS = {
  * @property {number} fadeIn Seconds.
  * @property {number} fadeOut Seconds.
  * @property {string} [hotkey] One letter or digit that toggles the sound.
+ * @property {number} [duration] Length of the whole video in seconds, once a player has reported it.
+ */
+
+/**
+ * A saved mix: which sounds play, and how loud, on one board.
+ * @typedef {object} Scene
+ * @property {string} id
+ * @property {string} boardId
+ * @property {string} name
+ * @property {{ soundId: string, volume: number }[]} sounds
  */
 
 /**
@@ -55,8 +78,9 @@ export const CHANNEL_DEFAULTS = {
  * @property {string} activeBoardId
  * @property {Sound[]} sounds In display order.
  * @property {Record<ChannelId, ChannelSettings>} channels
+ * @property {Scene[]} scenes In display order.
  * @property {number} masterVolume 0-100
- * @property {{ layout: "list" | "grid" }} settings
+ * @property {{ mode: "play" | "edit" }} settings
  */
 
 export function newId() {
@@ -74,10 +98,10 @@ export function createDefaultState() {
     channels: {
       music: { volume: 80, muted: false },
       ambience: { volume: 60, muted: false },
-      effects: { volume: 100, muted: false },
     },
+    scenes: [],
     masterVolume: 100,
-    settings: { layout: "list" },
+    settings: { mode: "play" },
   };
 }
 
@@ -86,7 +110,7 @@ export function createDefaultState() {
  * @returns {Sound}
  */
 export function createSound(fields) {
-  const channel = fields.channel ?? "music";
+  const channel = normalizeChannel(fields.channel ?? "music");
   const defaults = CHANNEL_DEFAULTS[channel];
   return {
     id: newId(),

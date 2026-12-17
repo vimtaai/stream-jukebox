@@ -4,11 +4,16 @@ import { reactive } from "vue";
  * Screen-only state shared between components (not saved).
  */
 export const ui = reactive({
-  /** @type {null | { mode: "add", draft: object } | { mode: "edit", soundId: string }} */
-  editor: null,
+  /** The sound open in the edit drawer. @type {string | null} */
+  selectedSoundId: null,
+  /** Channel that pasted links are added to in Edit mode. @type {"music" | "ambience"} */
+  addChannel: "music",
   /** @type {null | { id: number, message: string, undoId?: string, tone?: "error" }} */
   toast: null,
   shortcutsOpen: false,
+  quickPlayOpen: false,
+  /** Board whose name is being edited in the tabs. @type {string | null} */
+  renamingBoardId: null,
 });
 
 let toastTimer = null;
@@ -31,21 +36,21 @@ export function dismissToast() {
   ui.toast = null;
 }
 
-/** @param {object} draft Sound fields found from a link. */
-export function openAddSound(draft) {
-  ui.editor = { mode: "add", draft };
-}
-
-/** @param {string} soundId */
-export function openEditSound(soundId) {
-  ui.editor = { mode: "edit", soundId };
-}
-
-export function closeEditor() {
-  ui.editor = null;
+/** @param {string | null} soundId */
+export function selectSound(soundId) {
+  ui.selectedSoundId = soundId;
 }
 
 /** Focuses the "paste a link" field. */
 export function focusAddField() {
   document.querySelector("[data-add-field]")?.focus();
+}
+
+/** Reads links out of a drag-and-drop or paste. */
+export function linksFrom(dataTransfer) {
+  const text = dataTransfer?.getData("text/uri-list") || dataTransfer?.getData("text/plain") || "";
+  return text
+    .split(/\s+/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("#"));
 }

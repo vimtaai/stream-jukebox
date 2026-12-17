@@ -1,18 +1,13 @@
 <template>
-  <div class="layout">
-    <BoardTabs class="tabs" />
-    <section class="menu">
-      <AddTrack />
-      <BoardActions />
-    </section>
+  <div :class="['layout', state.settings.mode]">
+    <TopBar class="top" />
+    <SceneBar class="scenes" />
     <main class="content">
-      <SoundList />
+      <PlayView v-if="state.settings.mode === 'play'" />
+      <EditView v-else />
     </main>
-    <aside class="side">
-      <ChannelStrip />
-      <NowPlaying />
-    </aside>
-    <SoundDialog />
+    <PlayerDock class="dock" />
+    <QuickPlay />
     <ShortcutsDialog />
     <AppToast />
   </div>
@@ -21,63 +16,15 @@
 <style scoped>
 .layout {
   display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: var(--app-height, 100dvh);
   margin: 0 auto;
-  max-width: 800px;
-  grid-template-areas:
-    "tabs"
-    "menu"
-    "content"
-    "side";
-  grid-template-rows: auto auto 1fr minmax(0, 40%);
-}
-
-.tabs {
-  grid-area: tabs;
+  max-width: 1600px;
 }
 
 .content {
-  grid-area: content;
   min-height: 0;
   overflow-y: auto;
-}
-
-.side {
-  border-top: 3px solid var(--color-border);
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-xl);
-  grid-area: side;
-  min-height: 0;
-  overflow-y: auto;
-  padding: var(--spacing-lg);
-}
-
-.menu {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spacing-lg);
-  grid-area: menu;
-  justify-content: space-between;
-  padding: var(--spacing-lg) var(--spacing-lg) 0;
-}
-
-@media (min-width: 960px) {
-  .layout {
-    grid-template-areas:
-      "tabs side"
-      "menu side"
-      "content side";
-    grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
-    grid-template-rows: auto auto 1fr;
-    max-width: 1280px;
-  }
-
-  .side {
-    border-left: 3px solid var(--color-border);
-    border-top: none;
-  }
 }
 </style>
 
@@ -87,15 +34,14 @@ import { onMounted } from "vue";
 import { state, addSoundFromLink } from "./core/store.js";
 import { useShortcuts } from "./shortcuts.js";
 
-import AddTrack from "./components/AddTrack.vue";
 import AppToast from "./components/AppToast.vue";
-import BoardActions from "./components/BoardActions.vue";
-import BoardTabs from "./components/BoardTabs.vue";
-import ChannelStrip from "./components/ChannelStrip.vue";
-import NowPlaying from "./components/NowPlaying.vue";
+import PlayerDock from "./components/PlayerDock.vue";
+import QuickPlay from "./components/QuickPlay.vue";
+import SceneBar from "./components/SceneBar.vue";
 import ShortcutsDialog from "./components/ShortcutsDialog.vue";
-import SoundDialog from "./components/SoundDialog.vue";
-import SoundList from "./components/SoundList.vue";
+import TopBar from "./components/TopBar.vue";
+import EditView from "./views/EditView.vue";
+import PlayView from "./views/PlayView.vue";
 
 useShortcuts();
 onMounted(importFromUrlParams);

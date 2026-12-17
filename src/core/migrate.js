@@ -1,4 +1,10 @@
-import { CHANNEL_IDS, SCHEMA_VERSION, createDefaultState, createSound } from "./model.js";
+import {
+  CHANNEL_IDS,
+  SCHEMA_VERSION,
+  createDefaultState,
+  createSound,
+  normalizeChannel,
+} from "./model.js";
 
 export const STATE_KEY = "jukebox_state";
 const LEGACY_TRACKS_KEY = "jukebox_tracks";
@@ -69,12 +75,22 @@ export function migrateLegacy(legacyTracks, legacyCollections) {
 export function normalizeState(saved) {
   const state = createDefaultState();
   if (Array.isArray(saved.boards) && saved.boards.length > 0) state.boards = saved.boards;
-  if (Array.isArray(saved.sounds)) state.sounds = saved.sounds;
+  if (Array.isArray(saved.sounds)) {
+    state.sounds = saved.sounds.map((sound) => ({
+      ...sound,
+      channel: normalizeChannel(sound.channel),
+    }));
+  }
+  if (Array.isArray(saved.scenes)) {
+    state.scenes = saved.scenes.filter(
+      (scene) => scene && typeof scene.id === "string" && Array.isArray(scene.sounds),
+    );
+  }
   for (const id of CHANNEL_IDS) {
     state.channels[id] = { ...state.channels[id], ...saved.channels?.[id] };
   }
   if (typeof saved.masterVolume === "number") state.masterVolume = saved.masterVolume;
-  state.settings = { ...state.settings, ...saved.settings };
+  if (saved.settings?.mode === "edit") state.settings.mode = "edit";
   state.activeBoardId = state.boards.some((b) => b.id === saved.activeBoardId)
     ? saved.activeBoardId
     : state.boards[0].id;

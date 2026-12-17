@@ -117,15 +117,15 @@ describe("mixer", () => {
   it("loops a looping sound and drops a one-shot when it ends", async () => {
     const { add, mixer, players } = setup();
     add("a1", "ambience", { fadeIn: 0, source: { provider: "fake", id: "a1", start: 7 } });
-    add("e1", "effects");
+    add("a2", "ambience", { loop: false });
     await mixer.play("a1");
-    await mixer.play("e1");
+    await mixer.play("a2");
     players.a1.events.onEnded();
     expect(players.a1.seeks).toEqual([7]);
     expect(players.a1.play).toHaveBeenCalledTimes(2);
-    players.e1.events.onEnded();
-    expect(players.e1.destroyed).toBe(true);
-    expect(mixer.voices.e1).toBeUndefined();
+    players.a2.events.onEnded();
+    expect(players.a2.destroyed).toBe(true);
+    expect(mixer.voices.a2).toBeUndefined();
   });
 
   it("toggle stops a playing sound and resumes one that is fading out", async () => {
@@ -141,12 +141,43 @@ describe("mixer", () => {
     expect(players.a1.destroyed).toBe(false);
   });
 
-  it("restarts an effect that is already playing", async () => {
-    const { add, mixer, players } = setup();
-    add("e1", "effects");
-    await mixer.play("e1");
-    await mixer.play("e1");
-    expect(players.e1.seeks).toEqual([0]);
+  it("publishes fades while they run", async () => {
+    const { add, mixer } = setup();
+    add("a1", "ambience", { fadeIn: 2, fadeOut: 1 });
+    await mixer.play("a1");
+    expect(mixer.voices.a1.fade).toMatchObject({ direction: "in", duration: 2000 });
+    vi.advanceTimersByTime(2100);
+    expect(mixer.voices.a1.fade).toBeUndefined();
+    mixer.stop("a1");
+    expect(mixer.voices.a1.fade).toMatchObject({ direction: "out", duration: 1000 });
+  });
+
+  it("stops one channel and leaves the other playing", async () => {
+    const { add, mixer } = setup();
+    add("m1", "music", { fadeIn: 0 });
+    add("a1", "ambience", { fadeIn: 0 });
+    await mixer.play("m1");
+    await mixer.play("a1");
+    mixer.stopChannel("ambience");
+    expect(mixer.voices.a1.status).toBe("stopping");
+    expect(mixer.voices.m1.status).toBe("playing");
+  });
+
+  it("reports a sound that cannot start", async () => {
+    const { state } = setup();
+    const sound = createSound({ boardId: "b", source: { provider: "fake", id: "x" } });
+    state.sounds.push(sound);
+    const onFailed = vi.fn();
+    const failing = createMixer({
+      state,
+      providers: { fake: { createPlayer: () => Promise.reject(new Error("blocked")) } },
+      createContainer: () => ({}),
+      removeContainer: () => {},
+      onFailed,
+    });
+    await failing.play(sound.id);
+    expect(onFailed).toHaveBeenCalledWith(sound.id, expect.any(Error));
+    expect(failing.voices[sound.id]).toBeUndefined();
   });
 
   it("cleans up a sound stopped while it was loading", async () => {

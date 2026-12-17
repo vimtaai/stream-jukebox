@@ -24,7 +24,8 @@
   background: var(--color-background-control-strong);
   border: 2px solid var(--color-border);
   border-radius: var(--radius-xl);
-  bottom: calc(var(--spacing-2xl) + env(safe-area-inset-bottom, 0px));
+  /* Top of the screen, so it never covers the player strip at the bottom. */
+  top: calc(4.5rem + env(safe-area-inset-top, 0px));
   box-shadow: 0 8px 24px #0008;
   display: flex;
   gap: var(--spacing-lg);
@@ -61,7 +62,7 @@
 .toast-enter-from,
 .toast-leave-to {
   opacity: 0;
-  transform: translate(-50%, 1rem);
+  transform: translate(-50%, -1rem);
 }
 </style>
 

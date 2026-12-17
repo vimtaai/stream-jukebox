@@ -155,6 +155,8 @@ export const youtubeProvider = {
                 player.seekTo(seconds, true);
               },
               setVolume: (volume) => player.setVolume(volume),
+              getCurrentTime: () => player.getCurrentTime?.() ?? 0,
+              getDuration: () => player.getDuration?.() ?? 0,
               destroy: () => {
                 clearInterval(endTimer);
                 player.destroy();

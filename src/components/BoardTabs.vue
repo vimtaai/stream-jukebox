@@ -3,14 +3,14 @@
     <div class="tabs" role="tablist">
       <template v-for="(board, index) in state.boards" :key="board.id">
         <input
-          v-if="board.id === renamingId"
+          v-if="board.id === ui.renamingBoardId"
           ref="renameInput"
           v-model="renameText"
           class="rename"
           aria-label="Board name"
           data-board-rename
           @keydown.enter.prevent="commitRename"
-          @keydown.esc.prevent="renamingId = null"
+          @keydown.esc.prevent="ui.renamingBoardId = null"
           @blur="commitRename"
         />
         <button
@@ -20,13 +20,14 @@
           :aria-selected="board.id === state.activeBoardId"
           :class="{
             tab: true,
+            text: true,
             active: board.id === state.activeBoardId,
             'drop-target': dropIndex === index && dragId !== board.id,
           }"
           draggable="true"
           :title="`${board.name} (double-click to rename, drag to reorder)`"
           @click="setActiveBoard(board.id)"
-          @dblclick="startRename(board.id)"
+          @dblclick="ui.renamingBoardId = board.id"
           @dragstart="onDragStart($event, board.id)"
           @dragover="onDragOver($event, index)"
           @drop="onDrop(index)"
@@ -35,57 +36,31 @@
           {{ board.name }}
         </button>
       </template>
-    </div>
-
-    <div class="tools">
       <button
         type="button"
-        title="Rename board"
-        aria-label="Rename board"
-        @click="startRename(state.activeBoardId)"
-      >
-        <img :src="editIcon" alt="" />
-      </button>
-      <button
-        type="button"
-        class="negative"
-        title="Delete board"
-        aria-label="Delete board"
-        :disabled="state.boards.length <= 1"
-        data-delete-board
-        @click="removeActiveBoard"
-      >
-        <img :src="trashIcon" alt="" />
-      </button>
-      <button
-        type="button"
-        class="accent"
+        class="tab add"
         title="New board"
         aria-label="New board"
+        data-new-board
         @click="createBoard"
       >
-        <img :src="plusIcon" alt="" />
+        +
       </button>
     </div>
   </nav>
 </template>
 
 <style scoped>
-.board-tabs {
-  align-items: flex-end;
-  border-bottom: 3px solid var(--color-border);
-  display: flex;
-  gap: var(--spacing-lg);
-  padding: var(--spacing-lg) var(--spacing-lg) 0;
-  padding-top: calc(var(--spacing-lg) + env(safe-area-inset-top, 0px));
-}
-
 .tabs {
-  display: flex;
-  flex-grow: 1;
-  gap: var(--spacing-xs);
+  background: var(--color-background-control);
+  border-radius: var(--radius-lg);
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
   overflow-x: auto;
+  padding: 3px;
   scrollbar-width: none;
+  vertical-align: middle;
 
   &::-webkit-scrollbar {
     display: none;
@@ -94,103 +69,77 @@
 
 .tab,
 .rename {
-  aspect-ratio: auto;
-  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  border-radius: var(--radius-md);
   flex-shrink: 0;
-  margin-bottom: -3px;
-  padding: var(--spacing-sm) var(--spacing-xl);
+  height: calc(var(--touch) - 6px);
 }
 
 .tab {
   background: transparent;
-  border: 3px solid transparent;
-  color: var(--color-text-light);
+  border: 2px solid transparent;
+  color: var(--color-text-dim);
   white-space: nowrap;
 
   &:hover {
-    background: var(--color-background-control);
+    background: var(--color-background-control-strong);
     color: var(--color-text);
   }
 
   &.active {
     background: var(--color-background-control-strong);
-    border-color: var(--color-border);
-    border-bottom-color: var(--color-accent);
     color: var(--color-text);
+    font-weight: 700;
   }
 
   &.drop-target {
     border-left-color: var(--color-accent-strong);
   }
+
+  &.add {
+    font-size: 1.2rem;
+    width: calc(var(--touch) - 6px);
+  }
 }
 
 .rename {
-  border-bottom-color: var(--color-accent);
+  border-radius: var(--radius-md);
   width: 12rem;
-}
-
-.tools {
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--spacing-md);
-  margin-bottom: var(--spacing-md);
 }
 </style>
 
 <script setup>
-import { nextTick, ref, useTemplateRef } from "vue";
+import { nextTick, ref, useTemplateRef, watch } from "vue";
 
-import {
-  state,
-  addBoard,
-  deleteBoard,
-  moveBoard,
-  renameBoard,
-  setActiveBoard,
-} from "../core/store.js";
-import { notify } from "../ui.js";
+import { state, addBoard, moveBoard, renameBoard, setActiveBoard } from "../core/store.js";
+import { ui } from "../ui.js";
 
-import plusIcon from "../../assets/icons/plus.svg";
-import editIcon from "../../assets/icons/edit.svg";
-import trashIcon from "../../assets/icons/trash.svg";
-
-const renamingId = ref(null);
 const renameText = ref("");
 const renameInput = useTemplateRef("renameInput");
 
 const dragId = ref(null);
 const dropIndex = ref(null);
 
-async function startRename(boardId) {
-  renamingId.value = boardId;
-  renameText.value = state.boards.find((b) => b.id === boardId)?.name ?? "";
-  await nextTick();
-  const input = Array.isArray(renameInput.value) ? renameInput.value[0] : renameInput.value;
-  input?.focus();
-  input?.select();
-}
+watch(
+  () => ui.renamingBoardId,
+  async (boardId) => {
+    if (!boardId) return;
+    renameText.value = state.boards.find((b) => b.id === boardId)?.name ?? "";
+    await nextTick();
+    const input = Array.isArray(renameInput.value) ? renameInput.value[0] : renameInput.value;
+    input?.focus();
+    input?.select();
+  },
+);
 
 function commitRename() {
-  if (!renamingId.value) return;
-  renameBoard(renamingId.value, renameText.value.trim());
-  renamingId.value = null;
+  if (!ui.renamingBoardId) return;
+  renameBoard(ui.renamingBoardId, renameText.value.trim());
+  ui.renamingBoardId = null;
 }
 
-async function createBoard() {
+function createBoard() {
   const board = addBoard();
-  await startRename(board.id);
-}
-
-function removeActiveBoard() {
-  const board = state.boards.find((b) => b.id === state.activeBoardId);
-  const count = state.sounds.filter((s) => s.boardId === board.id).length;
-  const message =
-    count === 0
-      ? `Delete the empty board "${board.name}"?`
-      : `Delete "${board.name}" and its ${count} sound${count === 1 ? "" : "s"}? You can undo this.`;
-  if (!window.confirm(message)) return;
-  const entry = deleteBoard(board.id);
-  if (entry) notify(entry.label, { undoId: entry.id });
+  ui.renamingBoardId = board.id;
 }
 
 function onDragStart(event, boardId) {

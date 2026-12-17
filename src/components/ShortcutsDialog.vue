@@ -14,7 +14,8 @@
       </tbody>
     </table>
     <p class="hint">
-      Set a sound's own letter in its edit dialog. Shortcuts pause while you type in a field.
+      Sounds get keys by position in their channel. Give a sound its own key in Edit mode. Shortcuts
+      pause while you type in a field.
     </p>
   </BaseDialog>
 </template>

@@ -1,19 +1,20 @@
-import { onBeforeUnmount, onMounted } from "vue";
+import { nextTick, onBeforeUnmount, onMounted } from "vue";
 
-import { activeSounds, mixer, stepBoard, undo } from "./core/store.js";
+import { activeSounds, mixer, setMode, state, stepBoard, undo } from "./core/store.js";
 import { resolveHotkeys } from "./core/edit.js";
 import { focusAddField, notify, ui } from "./ui.js";
 
 /** Shown in the shortcuts dialog. */
 export const SHORTCUTS = [
-  { keys: ["1", "…", "9", "0"], action: "Play or stop the first ten sounds" },
-  { keys: ["A", "…", "Z"], action: "Play or stop a sound with that hotkey" },
+  { keys: ["1", "…", "0"], action: "Play or stop Music sounds, in order" },
+  { keys: ["Q", "…", "P", "A", "…", "L"], action: "Play or stop Ambience sounds, in order" },
   { keys: ["Esc"], action: "Fade out everything" },
+  { keys: ["Ctrl", "K"], action: "Find and play any sound" },
   { keys: ["["], action: "Previous board" },
   { keys: ["]"], action: "Next board" },
-  { keys: ["/"], action: "Paste a new link" },
+  { keys: ["/"], action: "Paste a new link (opens Edit mode)" },
   { keys: ["Ctrl", "Z"], action: "Undo a delete" },
-  { keys: ["Alt", "↑ / ↓"], action: "Move the focused sound" },
+  { keys: ["Alt", "↑ / ↓"], action: "Move the focused sound (Edit mode)" },
   { keys: ["?"], action: "Show this list" },
 ];
 
@@ -32,9 +33,15 @@ function isTyping(target) {
 function handleKeydown(event) {
   if (event.defaultPrevented || event.isComposing) return;
   if (document.querySelector("dialog[open]")) return;
-  if (isTyping(event.target)) return;
 
   const key = event.key;
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && key.toLowerCase() === "k") {
+    ui.quickPlayOpen = true;
+    event.preventDefault();
+    return;
+  }
+  if (isTyping(event.target)) return;
+
   if ((event.ctrlKey || event.metaKey) && !event.altKey && key.toLowerCase() === "z") {
     if (event.shiftKey) return;
     const entry = undo();
@@ -51,7 +58,8 @@ function handleKeydown(event) {
   } else if (key === "]") {
     stepBoard(1);
   } else if (key === "/") {
-    focusAddField();
+    if (state.settings.mode !== "edit") setMode("edit");
+    nextTick(focusAddField);
   } else if (key === "?") {
     ui.shortcutsOpen = true;
   } else {

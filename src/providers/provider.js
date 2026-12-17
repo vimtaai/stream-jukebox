@@ -27,6 +27,8 @@
  * @property {(seconds: number) => void} seek
  * @property {(volume: number) => void} setVolume
  * @property {() => void} destroy
+ * @property {() => number} [getCurrentTime] Seconds into the media.
+ * @property {() => number} [getDuration] Length of the media in seconds (0 until known).
  */
 
 /**

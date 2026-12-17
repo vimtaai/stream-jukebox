@@ -8,6 +8,8 @@ const TICK_MS = 50;
  * @property {string} soundId
  * @property {"loading" | "playing" | "stopping"} status
  * @property {string} [error]
+ * @property {{ direction: "in" | "out", start: number, duration: number }} [fade]
+ *   The fade in progress, timed in milliseconds on the mixer's clock.
  */
 
 /**
@@ -20,6 +22,7 @@ const TICK_MS = 50;
  *   Where a player is mounted. Called after the voice is published, so a UI can render it.
  * @property {(soundId: string, container: HTMLElement) => void} [removeContainer]
  * @property {() => number} [now] Milliseconds clock.
+ * @property {(soundId: string, error: unknown) => void} [onFailed] A sound could not start.
  */
 
 /**
@@ -71,6 +74,7 @@ export function createMixer(options) {
       applyVolume(soundId);
       if (progress >= 1) {
         internal.fade = null;
+        if (voices[soundId]) delete voices[soundId].fade;
         fade.done?.();
       } else {
         active = true;
@@ -92,6 +96,13 @@ export function createMixer(options) {
       duration: seconds * 1000,
       done,
     };
+    if (voices[soundId] && seconds > 0) {
+      voices[soundId].fade = {
+        direction: target >= internal.gain ? "in" : "out",
+        start: internal.fade.start,
+        duration: seconds * 1000,
+      };
+    }
     if (seconds <= 0) {
       tick();
       return;
@@ -136,9 +147,6 @@ export function createMixer(options) {
       if (voice.status === "stopping") {
         voice.status = "playing";
         fadeTo(soundId, 1, sound.fadeIn);
-      } else if (sound.channel === "effects" && existing.player) {
-        existing.player.seek(sound.source.start ?? 0);
-        existing.player.play();
       }
       return;
     }
@@ -176,6 +184,7 @@ export function createMixer(options) {
     } catch (error) {
       console.error("Failed to start sound:", error);
       destroyVoice(soundId);
+      options.onFailed?.(soundId, error);
       return;
     }
 
@@ -215,6 +224,28 @@ export function createMixer(options) {
     for (const soundId of Object.keys(voices)) stop(soundId);
   }
 
+  /** @param {string} channel */
+  function stopChannel(channel) {
+    for (const soundId of Object.keys(voices)) {
+      if (findSound(soundId)?.channel === channel) stop(soundId);
+    }
+  }
+
+  /**
+   * Where a playing sound is, if its player can tell.
+   * @returns {{ current: number, duration: number } | null} Seconds.
+   */
+  function position(soundId) {
+    const player = internals.get(soundId)?.player;
+    if (!player?.getCurrentTime) return null;
+    return { current: player.getCurrentTime() || 0, duration: player.getDuration?.() || 0 };
+  }
+
+  /** Jumps a playing sound to a time, in seconds. */
+  function seek(soundId, seconds) {
+    internals.get(soundId)?.player?.seek(seconds);
+  }
+
   /** Re-applies volumes after a channel, master or sound volume change. */
   function refreshVolumes() {
     for (const soundId of internals.keys()) applyVolume(soundId);
@@ -232,5 +263,17 @@ export function createMixer(options) {
     return status === "loading" || status === "playing";
   }
 
-  return { voices, play, stop, toggle, stopAll, refreshVolumes, prune, isActive };
+  return {
+    voices,
+    play,
+    stop,
+    toggle,
+    stopAll,
+    stopChannel,
+    position,
+    seek,
+    refreshVolumes,
+    prune,
+    isActive,
+  };
 }

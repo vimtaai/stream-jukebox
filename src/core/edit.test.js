@@ -69,14 +69,20 @@ describe("removeSound", () => {
 describe("removeBoard", () => {
   it("removes a board with its sounds and restores everything", () => {
     const { state, a } = setup();
+    state.scenes = [
+      { id: "sb", boardId: "b", name: "B scene", sounds: [] },
+      { id: "sa", boardId: a, name: "A scene", sounds: [] },
+    ];
     state.activeBoardId = "b";
     const restore = removeBoard(state, "b");
     expect(state.boards.map((b) => b.id)).toEqual([a, "c"]);
     expect(ids(state)).toEqual(["a1", "a2", "a3"]);
+    expect(state.scenes.map((s) => s.id)).toEqual(["sa"]);
     expect(state.activeBoardId).toBe(a);
     restore();
     expect(state.boards.map((b) => b.id)).toEqual([a, "b", "c"]);
     expect(ids(state)).toEqual(["a1", "b1", "a2", "a3", "b2"]);
+    expect(state.scenes.map((s) => s.id)).toEqual(["sb", "sa"]);
     expect(state.activeBoardId).toBe("b");
   });
 
@@ -96,19 +102,23 @@ describe("hotkeys", () => {
     expect(normalizeHotkey(undefined)).toBeUndefined();
   });
 
-  it("gives own keys first, then digits by position", () => {
+  it("gives own keys first, then each channel's keyboard row by position", () => {
     const sounds = [
-      { id: "s1" },
-      { id: "s2", hotkey: "t" },
-      { id: "s3", hotkey: "1" },
-      { id: "s4" },
-      { id: "s5", hotkey: "t" }, // duplicate: first one wins
+      { id: "m1", channel: "music" },
+      { id: "a1", channel: "ambience", hotkey: "t" },
+      { id: "m2", channel: "music", hotkey: "1" },
+      { id: "a2", channel: "ambience" },
+      { id: "m3", channel: "music" },
+      { id: "a3", channel: "ambience", hotkey: "t" }, // duplicate: first one wins
+      { id: "a4", channel: "ambience" },
     ];
     const keys = resolveHotkeys(/** @type {any} */ (sounds));
-    expect(keys.get("t")).toBe("s2");
-    expect(keys.get("1")).toBe("s3"); // claimed, so s1 gets no digit
-    expect(keys.get("4")).toBe("s4");
-    expect([...keys.values()]).not.toContain("s1");
-    expect([...keys.values()]).not.toContain("s5");
+    expect(keys.get("t")).toBe("a1");
+    expect(keys.get("1")).toBe("m2");
+    expect(keys.get("2")).toBe("m1"); // 1 is claimed, so the next digit
+    expect(keys.get("3")).toBe("m3");
+    expect(keys.get("q")).toBe("a2");
+    expect(keys.get("w")).toBe("a4");
+    expect([...keys.values()]).not.toContain("a3");
   });
 });

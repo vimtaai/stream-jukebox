@@ -1,4 +1,4 @@
-import { CHANNEL_IDS, createSound, newId } from "./model.js";
+import { createSound, newId, normalizeChannel } from "./model.js";
 import { normalizeHotkey } from "./edit.js";
 
 /** Marks a JSON file as a jukebox board. */
@@ -71,7 +71,7 @@ export function parseBoardFile(data) {
   for (const raw of list) {
     const source = raw?.source;
     if (!source || typeof source.provider !== "string" || typeof source.id !== "string") continue;
-    const channel = CHANNEL_IDS.includes(raw.channel) ? raw.channel : "music";
+    const channel = normalizeChannel(raw.channel);
     const defaults = createSound({ boardId: "", source, channel });
     /** @type {import("../providers/provider.js").SourceRef} */
     const cleanSource = { provider: source.provider, id: source.id };

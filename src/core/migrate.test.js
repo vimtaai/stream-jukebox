@@ -105,7 +105,27 @@ describe("loadState", () => {
     expect(state.activeBoardId).toBe("b1");
     expect(state.channels.music).toEqual({ volume: 10, muted: false });
     expect(state.channels.ambience.volume).toBe(60);
-    expect(state.settings.layout).toBe("list");
+    expect(state.settings).toEqual({ mode: "play" });
+    expect(state.scenes).toEqual([]);
+  });
+
+  it("moves sounds from the removed Effects channel to Ambience", () => {
+    const storage = memoryStorage({
+      [STATE_KEY]: JSON.stringify({
+        version: 1,
+        boards: [{ id: "b1", name: "One" }],
+        activeBoardId: "b1",
+        sounds: [
+          { id: "e1", boardId: "b1", channel: "effects", source: { provider: "youtube", id: "x" } },
+          { id: "m1", boardId: "b1", channel: "music", source: { provider: "youtube", id: "y" } },
+        ],
+        channels: { effects: { volume: 10, muted: false } },
+        settings: { layout: "grid" },
+      }),
+    });
+    const { state } = loadState(storage);
+    expect(state.sounds.map((s) => s.channel)).toEqual(["ambience", "music"]);
+    expect(Object.keys(state.channels)).toEqual(["music", "ambience"]);
   });
 
   it("ignores corrupt JSON", () => {
