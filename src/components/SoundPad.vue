@@ -8,12 +8,15 @@
     ]"
     :data-sound-id="sound.id"
     :data-state="view.kind"
-    :style="{ '--progress': view.progress }"
     draggable="true"
     title="Drag to another channel, or onto the player bar to delete"
     @dragstart="onDragStart"
     @dragend="draggedPad = null"
   >
+    <!-- Playback progress runs clockwise around the whole border. -->
+    <svg v-if="view.kind !== 'idle' && view.kind !== 'error'" class="progress" aria-hidden="true">
+      <rect pathLength="100" :stroke-dasharray="`${view.progress * 100} 100`" />
+    </svg>
     <button
       type="button"
       class="main"
@@ -67,34 +70,17 @@
     border-style: dashed;
   }
 
-  &.playing,
-  &.fading-in {
-    background: var(--color-background-control);
-    border-color: var(--channel);
-    box-shadow: 0 0 0 4px color-mix(in srgb, var(--channel) 15%, transparent);
-  }
-
-  &.fading-out {
-    border-color: var(--channel);
-    opacity: 0.75;
-  }
-
-  /* Playback progress: the bottom border fills from left to right. */
+  /* Playing is orange on every channel; the border is the progress track. */
   &.playing,
   &.fading-in,
   &.fading-out {
-    border-bottom-color: color-mix(in srgb, var(--channel) 25%, var(--color-pad-border));
+    background: var(--color-background-control);
+    border-color: color-mix(in srgb, var(--color-playing) 25%, var(--color-pad-border));
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-playing) 15%, transparent);
+  }
 
-    &::after {
-      border-bottom: 2px solid var(--channel);
-      border-radius: inherit;
-      clip-path: inset(0 calc((1 - var(--progress)) * 100%) 0 0);
-      content: "";
-      inset: -2px;
-      pointer-events: none;
-      position: absolute;
-      transition: clip-path 250ms linear;
-    }
+  &.fading-out {
+    opacity: 0.75;
   }
 
   &.error {
@@ -113,6 +99,32 @@
 
   &.drop-after {
     box-shadow: 6px 0 0 -2px var(--channel);
+  }
+}
+
+.progress {
+  height: calc(100% + 4px);
+  left: -2px;
+  overflow: visible;
+  pointer-events: none;
+  position: absolute;
+  top: -2px;
+  width: calc(100% + 4px);
+
+  rect {
+    fill: none;
+    height: calc(100% - 2px);
+    rx: calc(var(--radius-lg) - 1px);
+    stroke: var(--color-playing);
+    stroke-width: 2px;
+    transition: stroke-dasharray 250ms linear;
+    width: calc(100% - 2px);
+    x: 1px;
+    y: 1px;
+  }
+
+  .loading & rect {
+    stroke: none;
   }
 }
 
@@ -154,7 +166,7 @@
 
   .playing &,
   .fading-in & {
-    background: var(--channel);
+    background: var(--color-playing);
     color: var(--color-background);
   }
 }
@@ -169,7 +181,7 @@
 }
 
 .label {
-  color: var(--channel);
+  color: var(--color-playing);
   flex-shrink: 0;
   font-size: 0.7rem;
   font-weight: 700;
@@ -195,7 +207,7 @@
 
   .playing &,
   .fading-in & {
-    background: var(--channel);
+    background: var(--color-playing);
   }
 }
 
@@ -217,7 +229,7 @@ import repeatIcon from "../../assets/icons/repeat.svg";
 import { padState, useClock } from "../sound-view.js";
 import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 
-// A mask, so the icon takes the channel colour while playing.
+// A mask, so the icon turns orange while playing.
 const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
 
 const props = defineProps({
