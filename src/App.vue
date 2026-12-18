@@ -2,9 +2,9 @@
   <div :class="['layout', state.settings.mode, { playing: isPlaying }]">
     <TopBar class="top" />
     <main class="content">
-      <PlayView v-if="state.settings.mode === 'play'" />
-      <EditView v-else />
+      <PlayView />
     </main>
+    <EditPanel v-if="state.settings.mode === 'edit'" />
     <PlayerDock />
     <QuickPlay />
     <ShortcutsDialog />
@@ -15,7 +15,7 @@
 <style scoped>
 .layout {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: var(--app-height, 100dvh);
   margin: 0 auto;
   max-width: 1600px;
@@ -39,11 +39,11 @@ import { state, addSoundFromLink, mixer } from "./core/store.js";
 import { useShortcuts } from "./shortcuts.js";
 
 import AppToast from "./components/AppToast.vue";
+import EditPanel from "./components/EditPanel.vue";
 import PlayerDock from "./components/PlayerDock.vue";
 import QuickPlay from "./components/QuickPlay.vue";
 import ShortcutsDialog from "./components/ShortcutsDialog.vue";
 import TopBar from "./components/TopBar.vue";
-import EditView from "./views/EditView.vue";
 import PlayView from "./views/PlayView.vue";
 
 const isPlaying = computed(() => Object.keys(mixer.voices).length > 0);

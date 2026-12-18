@@ -33,7 +33,9 @@
 
 <style scoped>
 .dock {
-  bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(
+    var(--spacing-lg) + max(var(--edit-panel-height, 0px), env(safe-area-inset-bottom, 0px))
+  );
   left: var(--spacing-lg);
   pointer-events: none;
   position: fixed;

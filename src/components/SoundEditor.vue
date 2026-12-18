@@ -1,50 +1,49 @@
 <template>
-  <aside
-    :class="['sound-drawer', sound.channel]"
-    :aria-label="`Trim ${sound.title}`"
-    data-sound-drawer
+  <section
+    :class="['sound-editor', sound.channel]"
+    :aria-label="`Edit ${sound.title}`"
+    data-sound-editor
   >
-    <header class="header">
-      <h2 class="heading">Trim "{{ sound.title }}"</h2>
+    <div class="identity">
+      <img :src="thumbnailUrl(sound)" alt="" class="thumb" />
+      <input
+        :value="sound.title"
+        type="text"
+        class="name"
+        aria-label="Name"
+        data-sound-name
+        @change="rename"
+        @keydown.enter="$event.target.blur()"
+        @keydown.esc="(($event.target.value = sound.title), $event.target.blur())"
+      />
+      <label class="loop" title="Start again from the trim start when it ends">
+        <input
+          :checked="sound.loop"
+          type="checkbox"
+          data-sound-loop
+          @change="updateSound(sound.id, { loop: $event.target.checked })"
+        />
+        Loop
+      </label>
+      <button
+        type="button"
+        :class="{ text: true, accent: !isActive }"
+        data-sound-preview
+        @click="mixer.toggle(sound.id)"
+      >
+        {{ isActive ? "Stop" : "Play" }}
+      </button>
+      <a :href="watchUrl(sound)" target="_blank" rel="noopener" class="youtube">YouTube</a>
+      <span class="spacer"></span>
+      <button type="button" class="text" @click="duplicate">Duplicate</button>
+      <button type="button" class="text danger" data-editor-delete @click="remove">Delete</button>
       <button type="button" class="muted close" aria-label="Close" @click="selectSound(null)">
         <img :src="closeIcon" alt="" />
       </button>
-    </header>
-
-    <div class="preview">
-      <img :src="thumbnailUrl(sound)" alt="" class="thumb" />
-      <div class="preview-actions">
-        <button
-          type="button"
-          :class="{ text: true, accent: !isActive }"
-          data-sound-preview
-          @click="mixer.toggle(sound.id)"
-        >
-          {{ isActive ? "Stop" : "Play" }}
-        </button>
-        <button
-          type="button"
-          class="text"
-          :disabled="!isPlaying || !loopEnd"
-          title="Jumps to 4 seconds before the end, so you can hear where the loop joins"
-          @click="hearSeam"
-        >
-          Hear the loop seam
-        </button>
-        <a :href="watchUrl(sound)" target="_blank" rel="noopener" class="youtube">
-          Open on YouTube
-        </a>
-      </div>
     </div>
 
-    <section class="field">
-      <div class="label-row">
-        <span class="label">Trim</span>
-        <span class="trim-text">
-          {{ formatTime(start) }} → {{ sound.source.end === undefined ? "end" : formatTime(end) }}
-          <template v-if="duration"> of {{ formatTime(duration) }}</template>
-        </span>
-      </div>
+    <div class="trim">
+      <span class="label">Trim</span>
       <div v-if="duration" class="timeline" data-timeline>
         <div class="selection" :style="selectionStyle"></div>
         <div
@@ -73,62 +72,58 @@
           @input="setEnd(Number($event.target.value))"
         />
       </div>
-      <p v-else class="hint">Play the sound once to see its timeline.</p>
-      <div class="row">
-        <label class="field">
-          <span class="label">Start</span>
-          <input
-            :value="formatTime(sound.source.start)"
-            type="text"
-            inputmode="numeric"
-            placeholder="0:00"
-            data-sound-start
-            @change="typeTime('start', $event)"
-          />
-        </label>
-        <label class="field">
-          <span class="label">End</span>
-          <input
-            :value="formatTime(sound.source.end)"
-            type="text"
-            inputmode="numeric"
-            placeholder="end of video"
-            data-sound-end
-            @change="typeTime('end', $event)"
-          />
-        </label>
-      </div>
-      <div class="row">
+      <p v-else class="timeline hint">Play the sound once to see its timeline.</p>
+      <label class="time">
+        <span class="visually-hidden">Start</span>
+        <input
+          :value="formatTime(sound.source.start)"
+          type="text"
+          inputmode="numeric"
+          placeholder="0:00"
+          title="Start"
+          data-sound-start
+          @change="typeTime('start', $event)"
+        />
+      </label>
+      <span class="arrow" aria-hidden="true">→</span>
+      <label class="time">
+        <span class="visually-hidden">End</span>
+        <input
+          :value="formatTime(sound.source.end)"
+          type="text"
+          inputmode="numeric"
+          placeholder="end"
+          title="End"
+          data-sound-end
+          @change="typeTime('end', $event)"
+        />
+      </label>
+      <div class="trim-actions">
         <button type="button" class="text" :disabled="!isPlaying" @click="setStart(now())">
-          Set start here
+          Start here
         </button>
         <button type="button" class="text" :disabled="!isPlaying" @click="setEnd(now())">
-          Set end here
+          End here
+        </button>
+        <button
+          type="button"
+          class="text"
+          :disabled="!isPlaying || !loopEnd"
+          title="Jumps to 4 seconds before the end, so you can hear where the loop joins"
+          @click="hearSeam"
+        >
+          Hear the seam
         </button>
       </div>
-    </section>
-
-    <small class="hint">
-      Name, channel, loop and fades are edited in the table. Changes save as you go.
-    </small>
-
-    <footer class="footer">
-      <button type="button" class="text" @click="duplicate">Duplicate</button>
-      <button type="button" class="text danger" data-drawer-delete @click="remove">
-        Delete sound
-      </button>
-    </footer>
-  </aside>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.sound-drawer {
-  background: var(--color-background);
-  border-left: 1px solid var(--color-background-control);
+.sound-editor {
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-xl);
-  padding: var(--spacing-xl) var(--spacing-2xl);
+  gap: var(--spacing-md);
 
   &.music {
     --channel: var(--color-music);
@@ -139,27 +134,7 @@
   }
 }
 
-.header {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-
-  .heading {
-    font-size: 1.1rem;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .close {
-    height: var(--touch);
-    width: var(--touch);
-  }
-}
-
-input[type="text"],
-input[type="number"] {
+input[type="text"] {
   border-radius: var(--radius-md);
   height: var(--touch);
 }
@@ -168,69 +143,83 @@ button {
   height: var(--touch);
 }
 
-.field {
-  border: none;
+.identity,
+.trim {
+  align-items: center;
   display: flex;
-  flex: 1;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: var(--spacing-md);
+}
+
+.thumb {
+  aspect-ratio: 16 / 9;
+  border: 2px solid var(--channel);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  width: 72px;
+}
+
+.name {
+  flex: 1 1 16rem;
+  font-weight: 600;
+  min-width: 10rem;
+}
+
+.loop {
+  align-items: center;
+  cursor: pointer;
+  display: inline-flex;
   gap: var(--spacing-sm);
-  min-width: 0;
+
+  input {
+    accent-color: var(--channel);
+    height: 1.25rem;
+    width: 1.25rem;
+  }
+}
+
+.youtube {
+  color: #a5b4fc;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.close {
+  height: var(--touch);
+  width: var(--touch);
+}
+
+.danger {
+  border-color: #9f1239;
+  color: #fda4af;
+
+  &:hover {
+    background: var(--color-negative-strong);
+    color: var(--color-text);
+  }
 }
 
 .label {
   color: var(--color-text-light);
   font-weight: 700;
-}
-
-.label-row {
-  align-items: baseline;
-  display: flex;
-  justify-content: space-between;
-}
-
-.trim-text {
-  color: var(--color-text-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.row {
-  display: flex;
-  gap: var(--spacing-md);
-
-  > button {
-    flex: 1;
-  }
-}
-
-.preview {
-  align-items: flex-start;
-  display: flex;
-  gap: var(--spacing-lg);
-
-  .thumb {
-    aspect-ratio: 16 / 9;
-    border-radius: var(--radius-md);
-    object-fit: cover;
-    width: 45%;
-  }
-
-  .preview-actions {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-  }
-
-  .youtube {
-    color: #a5b4fc;
-  }
+  width: 72px;
 }
 
 .timeline {
   background: var(--color-background-control);
   border-radius: var(--radius-md);
+  flex: 1 1 16rem;
   height: var(--touch);
   position: relative;
+
+  &.hint {
+    align-items: center;
+    color: var(--color-text-light);
+    display: flex;
+    padding: 0 var(--spacing-lg);
+  }
 
   .selection {
     background: color-mix(in srgb, var(--channel) 25%, transparent);
@@ -288,40 +277,33 @@ button {
   }
 }
 
-.hint {
-  color: var(--color-text-light);
+.time input {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  width: 5.5rem;
 }
 
-.footer {
+.arrow {
+  color: var(--color-text-dim);
+}
+
+.trim-actions {
   display: flex;
-  gap: var(--spacing-md);
-  margin-top: auto;
-
-  .danger {
-    border-color: #9f1239;
-    color: #fda4af;
-
-    &:hover {
-      background: var(--color-negative-strong);
-      color: var(--color-text);
-    }
-  }
+  gap: var(--spacing-sm);
 }
 
-@media (max-width: 900px) {
-  .sound-drawer {
-    border-left: none;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-    border-top: 2px solid var(--color-border);
-    bottom: 0;
-    box-shadow: 0 -12px 32px #0008;
-    left: 0;
-    max-height: 85dvh;
-    max-width: none !important;
-    overflow-y: auto;
-    position: fixed;
-    right: 0;
-    z-index: 40;
+.visually-hidden {
+  clip: rect(0 0 0 0);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  width: 1px;
+}
+
+@media (max-width: 640px) {
+  .label,
+  .thumb {
+    display: none;
   }
 }
 </style>
@@ -375,6 +357,12 @@ const playhead = computed(() =>
 );
 
 const now = () => Math.floor(position.value?.current ?? 0);
+
+function rename(event) {
+  const title = event.target.value.trim() || "Untitled";
+  updateSound(props.sound.id, { title });
+  event.target.value = title;
+}
 
 /** Sets start or end on the source in place: a playing player reads it live. */
 function setSource(key, value) {

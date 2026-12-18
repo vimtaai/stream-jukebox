@@ -3,13 +3,17 @@
     :class="[
       'pad',
       view.kind,
-      { dragging: draggedPad === sound.id },
+      { dragging: draggedPad === sound.id, selected: editing && isSelected },
       dropSide && `drop-${dropSide}`,
     ]"
     :data-sound-id="sound.id"
     :data-state="view.kind"
     draggable="true"
-    title="Drag to another channel, or onto the player bar to delete"
+    :title="
+      editing
+        ? 'Click to edit. Drag to reorder or move to another channel, or onto the player bar to delete'
+        : 'Drag to another channel, or onto the player bar to delete'
+    "
     @dragstart="onDragStart"
     @dragend="draggedPad = null"
   >
@@ -20,10 +24,10 @@
     <button
       type="button"
       class="main"
-      :aria-pressed="isActive"
-      :aria-label="`${isActive ? 'Stop' : 'Play'} ${sound.title}`"
+      :aria-pressed="editing ? isSelected : isActive"
+      :aria-label="editing ? `Edit ${sound.title}` : `${isActive ? 'Stop' : 'Play'} ${sound.title}`"
       data-sound-toggle
-      @click="mixer.toggle(sound.id)"
+      @click="onClick"
     >
       <span class="top">
         <kbd v-if="hotkey" class="key" :title="`Press ${hotkey.toUpperCase()}`">
@@ -90,6 +94,12 @@
     --pad-color: #fb7185;
     background: #2a1220;
     border-color: #fb7185;
+  }
+
+  /* The sound open in the editor (Edit mode). */
+  &.selected {
+    border-color: var(--channel);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--channel) 30%, transparent);
   }
 
   &.dragging {
@@ -236,7 +246,8 @@
 <script setup>
 import { computed } from "vue";
 
-import { mixer } from "../core/store.js";
+import { mixer, state } from "../core/store.js";
+import { selectSound, ui } from "../ui.js";
 import repeatIcon from "../../assets/icons/repeat.svg";
 import { padState, useClock } from "../sound-view.js";
 import { PAD_TYPE, draggedPad } from "../pad-drag.js";
@@ -250,6 +261,15 @@ const props = defineProps({
   /** "before" or "after" while another pad is dragged over this one. */
   dropSide: { type: String, default: "" },
 });
+
+const editing = computed(() => state.settings.mode === "edit");
+const isSelected = computed(() => ui.selectedSoundId === props.sound.id);
+
+/** Plays or stops the sound; in Edit mode, opens it in the editor instead. */
+function onClick() {
+  if (editing.value) selectSound(isSelected.value ? null : props.sound.id);
+  else mixer.toggle(props.sound.id);
+}
 
 function onDragStart(event) {
   event.dataTransfer.setData(PAD_TYPE, props.sound.id);

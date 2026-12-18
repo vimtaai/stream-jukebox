@@ -56,7 +56,7 @@
         :drop-side="dropAt?.id === sound.id ? dropAt.side : ''"
       />
       <p v-if="sounds.length === 0" class="empty">
-        Drop a YouTube link here, or add sounds in Edit mode.
+        Drop a YouTube link here, or paste one in Edit mode.
       </p>
     </div>
   </section>

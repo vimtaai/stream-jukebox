@@ -14,7 +14,6 @@ export const SHORTCUTS = [
   { keys: ["]"], action: "Next scene" },
   { keys: ["/"], action: "Paste a new link (opens Edit mode)" },
   { keys: ["Ctrl", "Z"], action: "Undo a delete" },
-  { keys: ["Alt", "↑ / ↓"], action: "Move the focused sound (Edit mode)" },
   { keys: ["?"], action: "Show this list" },
 ];
 
