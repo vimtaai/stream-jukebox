@@ -1,11 +1,11 @@
 <template>
-  <div :class="['layout', state.settings.mode]">
+  <div :class="['layout', state.settings.mode, { playing: isPlaying }]">
     <TopBar class="top" />
     <main class="content">
       <PlayView v-if="state.settings.mode === 'play'" />
       <EditView v-else />
     </main>
-    <PlayerDock class="dock" />
+    <PlayerDock />
     <QuickPlay />
     <ShortcutsDialog />
     <AppToast />
@@ -15,7 +15,7 @@
 <style scoped>
 .layout {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
   height: var(--app-height, 100dvh);
   margin: 0 auto;
   max-width: 1600px;
@@ -24,13 +24,18 @@
 .content {
   min-height: 0;
   overflow-y: auto;
+
+  /* Room to scroll the last pads out from under the floating players. */
+  .playing & {
+    padding-bottom: 232px;
+  }
 }
 </style>
 
 <script setup>
-import { onMounted } from "vue";
+import { computed, onMounted } from "vue";
 
-import { state, addSoundFromLink } from "./core/store.js";
+import { state, addSoundFromLink, mixer } from "./core/store.js";
 import { useShortcuts } from "./shortcuts.js";
 
 import AppToast from "./components/AppToast.vue";
@@ -40,6 +45,8 @@ import ShortcutsDialog from "./components/ShortcutsDialog.vue";
 import TopBar from "./components/TopBar.vue";
 import EditView from "./views/EditView.vue";
 import PlayView from "./views/PlayView.vue";
+
+const isPlaying = computed(() => Object.keys(mixer.voices).length > 0);
 
 useShortcuts();
 onMounted(importFromUrlParams);
