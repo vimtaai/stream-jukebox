@@ -8,6 +8,7 @@
     ]"
     :data-sound-id="sound.id"
     :data-state="view.kind"
+    :style="{ '--progress': view.progress }"
     draggable="true"
     title="Drag to another channel, or onto the player bar to delete"
     @dragstart="onDragStart"
@@ -36,22 +37,21 @@
         ></span>
         <span v-if="view.label" class="label">{{ view.label }}</span>
       </span>
-      <span v-if="view.kind !== 'idle'" class="bar" aria-hidden="true">
-        <span class="bar-fill" :style="{ width: `${view.progress * 100}%` }"></span>
-      </span>
-      <span v-if="view.kind !== 'idle'" class="detail">{{ view.time }}</span>
+      <span v-if="view.detail" class="detail">{{ view.detail }}</span>
     </button>
   </article>
 </template>
 
 <style scoped>
 .pad {
+  --progress: 0;
   background: var(--color-pad);
   border: 2px solid var(--color-pad-border);
   border-radius: var(--radius-lg);
   display: flex;
   flex-direction: column;
   min-width: 0;
+  position: relative;
   transition:
     border-color var(--transition-fast),
     background var(--transition-fast),
@@ -77,6 +77,24 @@
   &.fading-out {
     border-color: var(--channel);
     opacity: 0.75;
+  }
+
+  /* Playback progress: the bottom border fills from left to right. */
+  &.playing,
+  &.fading-in,
+  &.fading-out {
+    border-bottom-color: color-mix(in srgb, var(--channel) 25%, var(--color-pad-border));
+
+    &::after {
+      border-bottom: 2px solid var(--channel);
+      border-radius: inherit;
+      clip-path: inset(0 calc((1 - var(--progress)) * 100%) 0 0);
+      content: "";
+      inset: -2px;
+      pointer-events: none;
+      position: absolute;
+      transition: clip-path 250ms linear;
+    }
   }
 
   &.error {
@@ -181,25 +199,6 @@
   }
 }
 
-.bar {
-  background: var(--color-background-control-strong);
-  border-radius: 2px;
-  display: block;
-  height: 4px;
-  overflow: hidden;
-
-  .bar-fill {
-    background: var(--channel);
-    display: block;
-    height: 100%;
-    transition: width 250ms linear;
-
-    .fading-out & {
-      background: var(--color-border);
-    }
-  }
-}
-
 .detail {
   color: var(--color-text-light);
   font-size: 0.8rem;
@@ -207,12 +206,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-
-  .playing &,
-  .fading-in &,
-  .fading-out & {
-    color: var(--color-text-dim);
-  }
 }
 </style>
 
@@ -244,7 +237,7 @@ const now = useClock();
 const voice = computed(() => mixer.voices[props.sound.id]);
 const isActive = computed(() => mixer.isActive(props.sound.id));
 const view = computed(() => {
-  // Read the clock so times update while the sound plays.
+  // Read the clock so progress updates while the sound plays.
   void now.value;
   return padState(voice.value, voice.value ? mixer.position(props.sound.id) : null, props.sound);
 });

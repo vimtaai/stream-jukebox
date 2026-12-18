@@ -1,6 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { CHANNEL_DEFAULTS } from "./core/model.js";
-import { formatTime } from "./core/time.js";
 
 /** Display helpers shared by the play and edit views. */
 
@@ -27,21 +26,19 @@ export function channelLabel(channel) {
  * @param {import("./core/model.js").Sound} sound
  */
 export function padState(voice, position, sound) {
-  if (!voice) return { kind: "idle", label: "", progress: 0, time: "" };
+  if (!voice) return { kind: "idle", label: "", progress: 0, detail: "" };
   if (voice.error) {
-    return { kind: "error", label: "Can't play", progress: 0, time: voice.error };
+    return { kind: "error", label: "Can't play", progress: 0, detail: voice.error };
   }
   if (voice.status === "loading") {
-    return { kind: "loading", label: "Loading", progress: 0, time: "Starting the video…" };
+    return { kind: "loading", label: "Loading", progress: 0, detail: "" };
   }
 
   const start = sound.source.start ?? 0;
   const end = sound.source.end ?? (position?.duration || sound.duration || 0);
   const current = position?.current ?? start;
+  // Progress counts within the trimmed part, so the trim itself stays out of sight.
   const progress = end > start ? Math.max(0, Math.min(1, (current - start) / (end - start))) : 0;
-  // Times count within the trimmed part, so the trim itself stays out of sight.
-  let time = formatTime(Math.max(0, current - start));
-  if (end > start) time += ` / ${formatTime(end - start)}`;
 
   const fade = voice.fade;
   if (fade) {
@@ -50,13 +47,13 @@ export function padState(voice, position, sound) {
       kind: fadingOut ? "fading-out" : "fading-in",
       label: fadingOut ? "Fading out" : "Fading in",
       progress,
-      time,
+      detail: "",
     };
   }
   if (voice.status === "stopping") {
-    return { kind: "fading-out", label: "Stopping", progress, time };
+    return { kind: "fading-out", label: "Stopping", progress, detail: "" };
   }
-  return { kind: "playing", label: "Playing", progress, time };
+  return { kind: "playing", label: "Playing", progress, detail: "" };
 }
 
 const clock = ref(Date.now());
