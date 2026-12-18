@@ -191,7 +191,7 @@ const rule = computed(() =>
 );
 const settings = computed(() => state.channels[props.channel]);
 const anyPlaying = computed(() =>
-  props.sounds.some((s) => mixer.voices[s.id] && mixer.voices[s.id].status !== "stopping"),
+  props.sounds.some((s) => ["loading", "playing"].includes(mixer.voices[s.id]?.status)),
 );
 
 const dropping = ref(false);

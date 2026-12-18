@@ -1,7 +1,9 @@
 <template>
   <aside class="dock" aria-label="Playing">
     <TransitionGroup name="pop" tag="div" class="players">
-      <!-- YouTube requires a visible player of at least 200x200 px. -->
+      <!-- YouTube requires a visible player of at least 200x200 px. Preloaded
+           ("cued") players stay in this list but hidden, so starting one never
+           moves its iframe (a moved iframe reloads). -->
       <div
         v-for="voice in voices"
         :key="voice.soundId"
@@ -19,7 +21,7 @@
 
     <div
       v-if="draggedPad"
-      :class="{ trash: true, over: overTrash, cover: voices.length > 0 }"
+      :class="{ trash: true, over: overTrash, cover: shown.length > 0 }"
       data-delete-zone
       @dragover="onTrashOver"
       @dragleave="overTrash = false"
@@ -72,6 +74,15 @@
 
   &.stopping {
     opacity: 0.5;
+  }
+
+  /* Preloaded and paused: rendered at full size, but off screen. */
+  &.cued {
+    left: -10000px;
+    pointer-events: none;
+    position: fixed;
+    top: 0;
+    visibility: hidden;
   }
 }
 
@@ -204,6 +215,7 @@ import { notify } from "../ui.js";
 const TRASH_ICON = { "--icon": `url("${trashIcon}")` };
 
 const voices = computed(() => Object.values(mixer.voices));
+const shown = computed(() => voices.value.filter((voice) => voice.status !== "cued"));
 const titleOf = (soundId) => findSound(soundId)?.title ?? "";
 const channelOf = (soundId) => findSound(soundId)?.channel ?? "music";
 

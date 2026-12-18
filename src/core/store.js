@@ -64,6 +64,26 @@ watch(
   () => mixer.prune(),
 );
 
+/**
+ * How many sounds of the active scene get a paused player ahead of time.
+ * Each YouTube player is a full page in an iframe, so keep this modest.
+ */
+const PRELOAD_LIMIT = 8;
+let preloadTimer = null;
+watch(
+  () =>
+    activeSounds()
+      .slice(0, PRELOAD_LIMIT)
+      .map((s) => s.id)
+      .join(" "),
+  (ids) => {
+    // Wait a moment, so flicking through scene tabs doesn't load every scene.
+    clearTimeout(preloadTimer);
+    preloadTimer = setTimeout(() => mixer.preload(ids ? ids.split(" ") : []), 600);
+  },
+  { immediate: true },
+);
+
 export function activeSounds() {
   return state.sounds.filter((s) => s.sceneId === state.activeSceneId);
 }

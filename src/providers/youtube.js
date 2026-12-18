@@ -154,6 +154,10 @@ export const youtubeProvider = {
                 endReported = false;
                 player.seekTo(seconds, true);
               },
+              cue: () => {
+                endReported = false;
+                player.cueVideoById({ videoId: source.id, startSeconds: source.start ?? 0 });
+              },
               setVolume: (volume) => player.setVolume(volume),
               getCurrentTime: () => player.getCurrentTime?.() ?? 0,
               getDuration: () => player.getDuration?.() ?? 0,

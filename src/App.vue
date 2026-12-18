@@ -46,7 +46,9 @@ import ShortcutsDialog from "./components/ShortcutsDialog.vue";
 import TopBar from "./components/TopBar.vue";
 import PlayView from "./views/PlayView.vue";
 
-const isPlaying = computed(() => Object.keys(mixer.voices).length > 0);
+const isPlaying = computed(() =>
+  Object.values(mixer.voices).some((voice) => voice.status !== "cued"),
+);
 
 useShortcuts();
 onMounted(importFromUrlParams);

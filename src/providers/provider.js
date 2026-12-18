@@ -27,6 +27,8 @@
  * @property {(seconds: number) => void} seek
  * @property {(volume: number) => void} setVolume
  * @property {() => void} destroy
+ * @property {() => void} [cue] Stops and rewinds to the start, ready to play again
+ *   without reloading. Without it the mixer pauses and seeks.
  * @property {() => number} [getCurrentTime] Seconds into the media.
  * @property {() => number} [getDuration] Length of the media in seconds (0 until known).
  */

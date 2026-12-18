@@ -26,7 +26,8 @@ export function channelLabel(channel) {
  * @param {import("./core/model.js").Sound} sound
  */
 export function padState(voice, position, sound) {
-  if (!voice) return { kind: "idle", label: "", progress: 0, detail: "" };
+  if (!voice || voice.status === "cued")
+    return { kind: "idle", label: "", progress: 0, detail: "" };
   if (voice.error) {
     return { kind: "error", label: "Can't play", progress: 0, detail: voice.error };
   }

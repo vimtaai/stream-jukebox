@@ -223,4 +223,121 @@ describe("mixer", () => {
     mixer.prune();
     expect(players.a1.destroyed).toBe(true);
   });
+
+  it("preloads sounds paused and starts them without loading again", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    add("a2", "ambience", { fadeIn: 0 });
+    await mixer.preload(["a1", "a2"]);
+    expect(mixer.voices.a1.status).toBe("cued");
+    expect(players.a1.playing).toBe(false);
+    expect(players.a1.volume).toBe(0);
+    expect(mixer.isActive("a1")).toBe(false);
+    const first = players.a1;
+    mixer.play("a1");
+    expect(mixer.voices.a1.status).toBe("playing"); // at once, same player
+    expect(players.a1).toBe(first);
+    expect(first.playing).toBe(true);
+    expect(first.volume).toBe(60);
+  });
+
+  it("rewinds a preloaded sound after it stops instead of releasing it", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0, fadeOut: 1 });
+    add("a2", "ambience", { fadeIn: 0, fadeOut: 0 });
+    await mixer.preload(["a1"]);
+    await mixer.play("a1");
+    mixer.stop("a1");
+    vi.advanceTimersByTime(1100);
+    expect(mixer.voices.a1.status).toBe("cued");
+    expect(players.a1.destroyed).toBe(false);
+    expect(players.a1.pause).toHaveBeenCalled();
+    // Not preloaded: released as before.
+    await mixer.play("a2");
+    mixer.stop("a2");
+    expect(players.a2.destroyed).toBe(true);
+    expect(mixer.voices.a2).toBeUndefined();
+  });
+
+  it("toggle and stopAll leave preloaded sounds alone", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    await mixer.preload(["a1"]);
+    mixer.stopAll();
+    expect(mixer.voices.a1.status).toBe("cued");
+    await mixer.toggle("a1");
+    expect(players.a1.playing).toBe(true);
+  });
+
+  it("starts a sound played while it is still preloading", async () => {
+    const { add, state } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    let finishLoading;
+    const player = {
+      play: vi.fn(),
+      pause: vi.fn(),
+      seek: vi.fn(),
+      setVolume: vi.fn(),
+      destroy: vi.fn(),
+    };
+    const slowMixer = createMixer({
+      state,
+      providers: {
+        fake: {
+          createPlayer: () => new Promise((resolve) => (finishLoading = () => resolve(player))),
+        },
+      },
+      createContainer: () => ({}),
+      removeContainer: () => {},
+    });
+    slowMixer.preload(["a1"]);
+    await vi.waitFor(() => expect(finishLoading).toBeTypeOf("function"));
+    const pending = slowMixer.play("a1");
+    expect(slowMixer.voices.a1.status).toBe("loading");
+    finishLoading();
+    await pending;
+    expect(player.play).toHaveBeenCalledTimes(1);
+    expect(slowMixer.voices.a1.status).toBe("playing");
+  });
+
+  it("seeks to a changed start before playing a preloaded sound", async () => {
+    const { add, mixer, players, state } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    await mixer.preload(["a1"]);
+    state.sounds[0].source.start = 12;
+    await mixer.play("a1");
+    expect(players.a1.seeks).toEqual([12]);
+  });
+
+  it("releases preloaded players that are no longer wanted, but not playing ones", async () => {
+    const { add, mixer, players } = setup();
+    add("a1", "ambience", { fadeIn: 0 });
+    add("a2", "ambience", { fadeIn: 0 });
+    await mixer.preload(["a1", "a2"]);
+    await mixer.play("a2");
+    mixer.preload([]);
+    expect(players.a1.destroyed).toBe(true);
+    expect(mixer.voices.a1).toBeUndefined();
+    expect(mixer.voices.a2.status).toBe("playing");
+    mixer.stop("a2");
+    vi.advanceTimersByTime(1100);
+    expect(players.a2.destroyed).toBe(true);
+  });
+
+  it("does not report a failed preload", async () => {
+    const { state } = setup();
+    const sound = createSound({ sceneId: "b", source: { provider: "fake", id: "x" } });
+    state.sounds.push(sound);
+    const onFailed = vi.fn();
+    const failing = createMixer({
+      state,
+      providers: { fake: { createPlayer: () => Promise.reject(new Error("blocked")) } },
+      createContainer: () => ({}),
+      removeContainer: () => {},
+      onFailed,
+    });
+    await failing.preload([sound.id]);
+    expect(failing.voices[sound.id]).toBeUndefined();
+    expect(onFailed).not.toHaveBeenCalled();
+  });
 });
