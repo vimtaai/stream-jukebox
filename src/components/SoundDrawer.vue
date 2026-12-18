@@ -1,16 +1,15 @@
 <template>
-  <aside class="sound-drawer" :aria-label="`Edit ${sound.title}`" data-sound-drawer>
+  <aside
+    :class="['sound-drawer', sound.channel]"
+    :aria-label="`Trim ${sound.title}`"
+    data-sound-drawer
+  >
     <header class="header">
-      <h2 class="heading">Edit sound</h2>
+      <h2 class="heading">Trim "{{ sound.title }}"</h2>
       <button type="button" class="muted close" aria-label="Close" @click="selectSound(null)">
         <img :src="closeIcon" alt="" />
       </button>
     </header>
-
-    <label class="field">
-      <span class="label">Title</span>
-      <input v-model.lazy="title" type="text" data-sound-title />
-    </label>
 
     <div class="preview">
       <img :src="thumbnailUrl(sound)" alt="" class="thumb" />
@@ -107,93 +106,10 @@
           Set end here
         </button>
       </div>
-      <label class="check">
-        <input
-          :checked="sound.loop"
-          type="checkbox"
-          data-sound-loop
-          @change="updateSound(sound.id, { loop: $event.target.checked })"
-        />
-        Loop
-      </label>
     </section>
 
-    <fieldset class="field">
-      <legend class="label">Channel</legend>
-      <div class="segments" role="radiogroup">
-        <label
-          v-for="id in CHANNEL_IDS"
-          :key="id"
-          :class="{ segment: true, [id]: true, active: sound.channel === id }"
-        >
-          <input
-            type="radio"
-            :name="`channel-${sound.id}`"
-            :value="id"
-            :checked="sound.channel === id"
-            @change="selectChannel(id)"
-          />
-          {{ CHANNEL_DEFAULTS[id].label }}
-        </label>
-      </div>
-      <small class="hint">{{ channelHint }}</small>
-    </fieldset>
-
-    <label class="field">
-      <span class="label-row">
-        <span class="label">Volume</span>
-        <span>{{ sound.volume }}</span>
-      </span>
-      <input
-        :value="sound.volume"
-        type="range"
-        min="0"
-        max="100"
-        class="range"
-        @input="updateSound(sound.id, { volume: Number($event.target.value) })"
-      />
-    </label>
-
-    <div class="row">
-      <label class="field">
-        <span class="label">Fade in (s)</span>
-        <input
-          :value="sound.fadeIn"
-          type="number"
-          min="0"
-          max="60"
-          step="0.5"
-          @change="updateSound(sound.id, { fadeIn: seconds($event.target.value) })"
-        />
-      </label>
-      <label class="field">
-        <span class="label">Fade out (s)</span>
-        <input
-          :value="sound.fadeOut"
-          type="number"
-          min="0"
-          max="60"
-          step="0.5"
-          @change="updateSound(sound.id, { fadeOut: seconds($event.target.value) })"
-        />
-      </label>
-      <label class="field">
-        <span class="label">Key</span>
-        <input
-          :value="(sound.hotkey ?? '').toUpperCase()"
-          type="text"
-          maxlength="1"
-          :placeholder="autoKey ? `${autoKey.toUpperCase()} (auto)` : 'none'"
-          class="hotkey"
-          data-sound-hotkey
-          @keydown="captureHotkey"
-          @input="$event.target.value = (sound.hotkey ?? '').toUpperCase()"
-        />
-      </label>
-    </div>
     <small class="hint">
-      Press a letter or digit in Key to give this sound its own key; Backspace goes back to the
-      automatic one. Changes save as you go.
+      Name, channel, loop and fades are edited in the table. Changes save as you go.
     </small>
 
     <footer class="footer">
@@ -214,11 +130,11 @@
   gap: var(--spacing-xl);
   padding: var(--spacing-xl) var(--spacing-2xl);
 
-  &:has(.segment.music.active) {
+  &.music {
     --channel: var(--color-music);
   }
 
-  &:has(.segment.ambience.active) {
+  &.ambience {
     --channel: var(--color-ambience);
   }
 }
@@ -230,6 +146,10 @@
 
   .heading {
     font-size: 1.1rem;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .close {
@@ -368,73 +288,6 @@ button {
   }
 }
 
-.check {
-  align-items: center;
-  display: flex;
-  gap: var(--spacing-md);
-  min-height: var(--touch);
-
-  input {
-    accent-color: var(--channel);
-    height: 1.25rem;
-    width: 1.25rem;
-  }
-}
-
-.segments {
-  display: flex;
-  gap: var(--spacing-sm);
-}
-
-.segment {
-  align-items: center;
-  border: 1px solid var(--color-background-control-strong);
-  border-radius: var(--radius-md);
-  color: var(--color-text-dim);
-  cursor: pointer;
-  display: flex;
-  flex: 1;
-  height: var(--touch);
-  justify-content: center;
-
-  &.music {
-    --seg: var(--color-music);
-  }
-
-  &.ambience {
-    --seg: var(--color-ambience);
-  }
-
-  &.active {
-    background: color-mix(in srgb, var(--seg) 18%, transparent);
-    border-color: var(--seg);
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  &:focus-within {
-    outline: 3px solid var(--color-accent);
-  }
-
-  input {
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
-  }
-}
-
-.range {
-  accent-color: var(--channel);
-  border: none;
-  outline: none;
-  padding: 0;
-}
-
-.hotkey {
-  text-align: center;
-  text-transform: uppercase;
-}
-
 .hint {
   color: var(--color-text-light);
 }
@@ -476,9 +329,7 @@ button {
 <script setup>
 import { computed, watch } from "vue";
 
-import { activeSounds, deleteSound, duplicateSound, mixer, updateSound } from "../core/store.js";
-import { CHANNEL_DEFAULTS, CHANNEL_IDS } from "../core/model.js";
-import { normalizeHotkey, RESERVED_KEYS, resolveHotkeys } from "../core/edit.js";
+import { deleteSound, duplicateSound, mixer, updateSound } from "../core/store.js";
 import { formatTime, parseTime } from "../core/time.js";
 import { notify, selectSound } from "../ui.js";
 import { thumbnailUrl, useClock, watchUrl } from "../sound-view.js";
@@ -523,26 +374,7 @@ const playhead = computed(() =>
   position.value && duration.value ? Math.min(1, position.value.current / duration.value) : null,
 );
 
-const title = computed({
-  get: () => props.sound.title,
-  set: (value) => updateSound(props.sound.id, { title: value.trim() || "Untitled" }),
-});
-
-const channelHint = computed(
-  () =>
-    ({
-      music: "Only one music track plays at a time; starting another crossfades.",
-      ambience: "Ambience layers play together.",
-    })[props.sound.channel],
-);
-
-const autoKey = computed(() => {
-  for (const [key, id] of resolveHotkeys(activeSounds())) if (id === props.sound.id) return key;
-  return "";
-});
-
 const now = () => Math.floor(position.value?.current ?? 0);
-const seconds = (value) => Math.max(0, Math.min(60, Number(value) || 0));
 
 /** Sets start or end on the source in place: a playing player reads it live. */
 function setSource(key, value) {
@@ -579,32 +411,6 @@ function typeTime(key, event) {
 
 function hearSeam() {
   mixer.seek(props.sound.id, Math.max(start.value, end.value - 4));
-}
-
-function selectChannel(id) {
-  if (props.sound.channel === id) return;
-  // Moving to another channel changes the mixing rules, so stop it first.
-  if (mixer.isActive(props.sound.id)) mixer.stop(props.sound.id);
-  const { loop, fadeIn, fadeOut } = CHANNEL_DEFAULTS[id];
-  updateSound(props.sound.id, { channel: id, loop, fadeIn, fadeOut });
-}
-
-/** @param {KeyboardEvent} event */
-function captureHotkey(event) {
-  if (event.key === "Tab" || event.key === "Escape" || event.key === "Enter") return;
-  event.preventDefault();
-  if (event.key === "Backspace" || event.key === "Delete") {
-    updateSound(props.sound.id, { hotkey: undefined });
-    return;
-  }
-  const key = normalizeHotkey(event.key);
-  if (!key || RESERVED_KEYS.has(key)) return;
-  const owner = activeSounds().find((s) => s.id !== props.sound.id && s.hotkey === key);
-  if (owner) {
-    updateSound(owner.id, { hotkey: undefined });
-    notify(`${key.toUpperCase()} moved here from "${owner.title}"`);
-  }
-  updateSound(props.sound.id, { hotkey: key });
 }
 
 function duplicate() {

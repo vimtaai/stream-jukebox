@@ -16,8 +16,8 @@ export const CHANNEL_IDS = ["music", "ambience"];
  * - loop / fade: defaults for new sounds on the channel (fades in seconds).
  */
 export const CHANNEL_DEFAULTS = {
-  music: { label: "Music", exclusive: true, loop: true, fadeIn: 2, fadeOut: 2 },
-  ambience: { label: "Ambience", exclusive: false, loop: true, fadeIn: 3, fadeOut: 3 },
+  music: { label: "Music", exclusive: true, loop: true, fadeIn: 1, fadeOut: 1 },
+  ambience: { label: "Ambience", exclusive: false, loop: true, fadeIn: 1, fadeOut: 1 },
 };
 
 /**
@@ -52,7 +52,6 @@ export function normalizeChannel(channel) {
  * @property {boolean} loop
  * @property {number} fadeIn Seconds.
  * @property {number} fadeOut Seconds.
- * @property {string} [hotkey] One letter or digit that toggles the sound.
  * @property {number} [duration] Length of the whole video in seconds, once a player has reported it.
  */
 

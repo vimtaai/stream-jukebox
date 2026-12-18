@@ -1,5 +1,4 @@
 import { createSound, newId, normalizeChannel } from "./model.js";
-import { normalizeHotkey } from "./edit.js";
 
 /** Marks a JSON file as a jukebox board. */
 export const BOARD_FILE_FORMAT = "stream-jukebox/board";
@@ -90,8 +89,6 @@ export function parseBoardFile(data) {
       fadeOut: clamp(raw.fadeOut, 0, 60, defaults.fadeOut),
     };
     if (typeof raw.thumbnail === "string") sound.thumbnail = raw.thumbnail;
-    const hotkey = normalizeHotkey(raw.hotkey);
-    if (hotkey) sound.hotkey = hotkey;
     sounds.push(sound);
   }
   const name = typeof file.name === "string" && file.name.trim() ? file.name.trim() : "Imported";
