@@ -251,7 +251,7 @@ export function createMixer(options) {
     for (const soundId of internals.keys()) applyVolume(soundId);
   }
 
-  /** Drops voices whose sound no longer exists (deleted sounds or boards). */
+  /** Drops voices whose sound no longer exists (deleted sounds or scenes). */
   function prune() {
     for (const soundId of [...internals.keys()]) {
       if (!findSound(soundId)) destroyVoice(soundId);

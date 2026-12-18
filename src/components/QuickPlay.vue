@@ -28,13 +28,13 @@
         <span class="dot" aria-hidden="true"></span>
         <span class="title">{{ sound.title }}</span>
         <span class="where"
-          >{{ boardName(sound.boardId) }} · {{ channelLabel(sound.channel) }}</span
+          >{{ sceneName(sound.sceneId) }} · {{ channelLabel(sound.channel) }}</span
         >
         <span v-if="mixer.isActive(sound.id)" class="state">Playing</span>
       </li>
       <li v-if="results.length === 0" class="none">No sound matches "{{ query }}".</li>
     </ul>
-    <p class="hint">↑ ↓ to choose, Enter to play or stop. Searches every board.</p>
+    <p class="hint">↑ ↓ to choose, Enter to play or stop. Searches every scene.</p>
   </BaseDialog>
 </template>
 
@@ -127,14 +127,14 @@ const queryInput = useTemplateRef("queryInput");
 const query = ref("");
 const cursor = ref(0);
 
-/** Active board first, then the others, each in board order. */
+/** Active scene first, then the others, each in scene order. */
 const results = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
-  const boardOrder = new Map(state.boards.map((b, i) => [b.id, i]));
+  const sceneOrder = new Map(state.scenes.map((b, i) => [b.id, i]));
   return state.sounds
     .filter((s) => words.every((w) => s.title.toLowerCase().includes(w)))
     .sort((a, b) => {
-      const rank = (s) => (s.boardId === state.activeBoardId ? -1 : boardOrder.get(s.boardId));
+      const rank = (s) => (s.sceneId === state.activeSceneId ? -1 : sceneOrder.get(s.sceneId));
       return rank(a) - rank(b);
     })
     .slice(0, 50);
@@ -153,7 +153,7 @@ watch(
   },
 );
 
-const boardName = (boardId) => state.boards.find((b) => b.id === boardId)?.name ?? "";
+const sceneName = (sceneId) => state.scenes.find((b) => b.id === sceneId)?.name ?? "";
 
 function moveCursor(delta) {
   const count = results.value.length;

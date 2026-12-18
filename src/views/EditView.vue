@@ -145,7 +145,7 @@
           </tbody>
         </table>
         <p v-else class="empty">
-          This board has no sounds yet. Paste a YouTube link above, or import a board from the Board
+          This scene has no sounds yet. Paste a YouTube link above, or import a scene from the Scene
           menu.
         </p>
       </div>

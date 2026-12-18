@@ -1,7 +1,6 @@
 <template>
   <div :class="['layout', state.settings.mode]">
     <TopBar class="top" />
-    <SceneBar class="scenes" />
     <main class="content">
       <PlayView v-if="state.settings.mode === 'play'" />
       <EditView v-else />
@@ -16,7 +15,7 @@
 <style scoped>
 .layout {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   height: var(--app-height, 100dvh);
   margin: 0 auto;
   max-width: 1600px;
@@ -37,7 +36,6 @@ import { useShortcuts } from "./shortcuts.js";
 import AppToast from "./components/AppToast.vue";
 import PlayerDock from "./components/PlayerDock.vue";
 import QuickPlay from "./components/QuickPlay.vue";
-import SceneBar from "./components/SceneBar.vue";
 import ShortcutsDialog from "./components/ShortcutsDialog.vue";
 import TopBar from "./components/TopBar.vue";
 import EditView from "./views/EditView.vue";
@@ -46,7 +44,7 @@ import PlayView from "./views/PlayView.vue";
 useShortcuts();
 onMounted(importFromUrlParams);
 
-/** Imports tracks from a share link (?yt=<id>&t=<title>) into the active board. */
+/** Imports tracks from a share link (?yt=<id>&t=<title>) into the active scene. */
 async function importFromUrlParams() {
   const params = new URLSearchParams(window.location.search);
   const videoIds = params.getAll("yt");
@@ -57,7 +55,7 @@ async function importFromUrlParams() {
     const title = titles[index];
     const existing = state.sounds.find(
       (s) =>
-        s.boardId === state.activeBoardId &&
+        s.sceneId === state.activeSceneId &&
         s.source.provider === "youtube" &&
         s.source.id === videoId,
     );

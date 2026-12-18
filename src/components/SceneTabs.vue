@@ -1,48 +1,48 @@
 <template>
-  <nav class="board-tabs" aria-label="Boards">
+  <nav class="scene-tabs" aria-label="Scenes">
     <div class="tabs" role="tablist">
-      <template v-for="(board, index) in state.boards" :key="board.id">
+      <template v-for="(scene, index) in state.scenes" :key="scene.id">
         <input
-          v-if="board.id === ui.renamingBoardId"
+          v-if="scene.id === ui.renamingSceneId"
           ref="renameInput"
           v-model="renameText"
           class="rename"
-          aria-label="Board name"
-          data-board-rename
+          aria-label="Scene name"
+          data-scene-rename
           @keydown.enter.prevent="commitRename"
-          @keydown.esc.prevent="ui.renamingBoardId = null"
+          @keydown.esc.prevent="ui.renamingSceneId = null"
           @blur="commitRename"
         />
         <button
           v-else
           type="button"
           role="tab"
-          :aria-selected="board.id === state.activeBoardId"
+          :aria-selected="scene.id === state.activeSceneId"
           :class="{
             tab: true,
             text: true,
-            active: board.id === state.activeBoardId,
-            'drop-target': dropIndex === index && dragId !== board.id,
+            active: scene.id === state.activeSceneId,
+            'drop-target': dropIndex === index && dragId !== scene.id,
           }"
           draggable="true"
-          :title="`${board.name} (double-click to rename, drag to reorder)`"
-          @click="setActiveBoard(board.id)"
-          @dblclick="ui.renamingBoardId = board.id"
-          @dragstart="onDragStart($event, board.id)"
+          :title="`${scene.name} (double-click to rename, drag to reorder)`"
+          @click="setActiveScene(scene.id)"
+          @dblclick="ui.renamingSceneId = scene.id"
+          @dragstart="onDragStart($event, scene.id)"
           @dragover="onDragOver($event, index)"
           @drop="onDrop(index)"
           @dragend="resetDrag"
         >
-          {{ board.name }}
+          {{ scene.name }}
         </button>
       </template>
       <button
         type="button"
         class="tab add"
-        title="New board"
-        aria-label="New board"
-        data-new-board
-        @click="createBoard"
+        title="New scene"
+        aria-label="New scene"
+        data-new-scene
+        @click="createScene"
       >
         +
       </button>
@@ -110,7 +110,7 @@
 <script setup>
 import { nextTick, ref, useTemplateRef, watch } from "vue";
 
-import { state, addBoard, moveBoard, renameBoard, setActiveBoard } from "../core/store.js";
+import { state, addScene, moveScene, renameScene, setActiveScene } from "../core/store.js";
 import { ui } from "../ui.js";
 
 const renameText = ref("");
@@ -120,10 +120,10 @@ const dragId = ref(null);
 const dropIndex = ref(null);
 
 watch(
-  () => ui.renamingBoardId,
-  async (boardId) => {
-    if (!boardId) return;
-    renameText.value = state.boards.find((b) => b.id === boardId)?.name ?? "";
+  () => ui.renamingSceneId,
+  async (sceneId) => {
+    if (!sceneId) return;
+    renameText.value = state.scenes.find((b) => b.id === sceneId)?.name ?? "";
     await nextTick();
     const input = Array.isArray(renameInput.value) ? renameInput.value[0] : renameInput.value;
     input?.focus();
@@ -132,20 +132,20 @@ watch(
 );
 
 function commitRename() {
-  if (!ui.renamingBoardId) return;
-  renameBoard(ui.renamingBoardId, renameText.value.trim());
-  ui.renamingBoardId = null;
+  if (!ui.renamingSceneId) return;
+  renameScene(ui.renamingSceneId, renameText.value.trim());
+  ui.renamingSceneId = null;
 }
 
-function createBoard() {
-  const board = addBoard();
-  ui.renamingBoardId = board.id;
+function createScene() {
+  const scene = addScene();
+  ui.renamingSceneId = scene.id;
 }
 
-function onDragStart(event, boardId) {
-  dragId.value = boardId;
+function onDragStart(event, sceneId) {
+  dragId.value = sceneId;
   event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/x-jukebox-board", boardId);
+  event.dataTransfer.setData("text/x-jukebox-scene", sceneId);
 }
 
 function onDragOver(event, index) {
@@ -155,7 +155,7 @@ function onDragOver(event, index) {
 }
 
 function onDrop(index) {
-  if (dragId.value) moveBoard(dragId.value, index);
+  if (dragId.value) moveScene(dragId.value, index);
   resetDrag();
 }
 

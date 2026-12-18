@@ -1,6 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted } from "vue";
 
-import { activeSounds, mixer, setMode, state, stepBoard, undo } from "./core/store.js";
+import { activeSounds, mixer, setMode, state, stepScene, undo } from "./core/store.js";
 import { resolveHotkeys } from "./core/edit.js";
 import { focusAddField, notify, ui } from "./ui.js";
 
@@ -10,8 +10,8 @@ export const SHORTCUTS = [
   { keys: ["Q", "…", "P", "A", "…", "L"], action: "Play or stop Ambience sounds, in order" },
   { keys: ["Esc"], action: "Fade out everything" },
   { keys: ["Ctrl", "K"], action: "Find and play any sound" },
-  { keys: ["["], action: "Previous board" },
-  { keys: ["]"], action: "Next board" },
+  { keys: ["["], action: "Previous scene" },
+  { keys: ["]"], action: "Next scene" },
   { keys: ["/"], action: "Paste a new link (opens Edit mode)" },
   { keys: ["Ctrl", "Z"], action: "Undo a delete" },
   { keys: ["Alt", "↑ / ↓"], action: "Move the focused sound (Edit mode)" },
@@ -54,9 +54,9 @@ function handleKeydown(event) {
   if (key === "Escape") {
     mixer.stopAll();
   } else if (key === "[") {
-    stepBoard(-1);
+    stepScene(-1);
   } else if (key === "]") {
-    stepBoard(1);
+    stepScene(1);
   } else if (key === "/") {
     if (state.settings.mode !== "edit") setMode("edit");
     nextTick(focusAddField);

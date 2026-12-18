@@ -1,47 +1,47 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultState, createSound } from "./model.js";
 import {
-  BOARD_FILE_FORMAT,
-  boardFileName,
-  exportBoard,
-  importBoard,
-  parseBoardFile,
-} from "./board-file.js";
+  SCENE_FILE_FORMAT,
+  sceneFileName,
+  exportScene,
+  importScene,
+  parseSceneFile,
+} from "./scene-file.js";
 
-function stateWithBoard() {
+function stateWithScene() {
   const state = createDefaultState();
-  const boardId = state.boards[0].id;
-  state.boards[0].name = "Tavern";
+  const sceneId = state.scenes[0].id;
+  state.scenes[0].name = "Tavern";
   state.sounds.push(
     createSound({
-      boardId,
+      sceneId,
       source: { provider: "youtube", id: "dQw4w9WgXcQ", start: 10, end: 70 },
       title: "Lute",
       channel: "music",
     }),
     createSound({
-      boardId,
+      sceneId,
       source: { provider: "youtube", id: "aaaaaaaaaaa" },
       title: "Fire",
       channel: "ambience",
       volume: 40,
     }),
   );
-  return { state, boardId };
+  return { state, sceneId };
 }
 
-describe("board files", () => {
-  it("round-trips a board into a new board with new ids", () => {
-    const { state, boardId } = stateWithBoard();
-    const file = JSON.parse(JSON.stringify(exportBoard(state, boardId)));
-    expect(file.format).toBe(BOARD_FILE_FORMAT);
+describe("scene files", () => {
+  it("round-trips a scene into a new scene with new ids", () => {
+    const { state, sceneId } = stateWithScene();
+    const file = JSON.parse(JSON.stringify(exportScene(state, sceneId)));
+    expect(file.format).toBe(SCENE_FILE_FORMAT);
     expect(file.sounds[0]).not.toHaveProperty("id");
-    expect(file.sounds[0]).not.toHaveProperty("boardId");
+    expect(file.sounds[0]).not.toHaveProperty("sceneId");
 
-    const board = importBoard(state, parseBoardFile(file));
-    expect(board.name).toBe("Tavern (2)");
-    expect(state.activeBoardId).toBe(board.id);
-    const imported = state.sounds.filter((s) => s.boardId === board.id);
+    const scene = importScene(state, parseSceneFile(file));
+    expect(scene.name).toBe("Tavern (2)");
+    expect(state.activeSceneId).toBe(scene.id);
+    const imported = state.sounds.filter((s) => s.sceneId === scene.id);
     expect(imported.map((s) => s.title)).toEqual(["Lute", "Fire"]);
     expect(imported[0].source).toEqual({
       provider: "youtube",
@@ -50,19 +50,22 @@ describe("board files", () => {
       end: 70,
     });
     expect(imported[1].volume).toBe(40);
-    const originalIds = state.sounds.filter((s) => s.boardId === boardId).map((s) => s.id);
+    const originalIds = state.sounds.filter((s) => s.sceneId === sceneId).map((s) => s.id);
     expect(originalIds).not.toContain(imported[0].id);
   });
 
-  it("rejects files that are not boards", () => {
-    expect(() => parseBoardFile(null)).toThrow(/not a jukebox board/);
-    expect(() => parseBoardFile({ sounds: [] })).toThrow(/not a jukebox board/);
-    expect(() => parseBoardFile({ format: BOARD_FILE_FORMAT, version: 99 })).toThrow(/newer/);
+  it("rejects files that are not scenes", () => {
+    expect(() => parseSceneFile(null)).toThrow(/not a jukebox scene/);
+    expect(parseSceneFile({ format: "stream-jukebox/board", version: 1, name: "Old" }).name).toBe(
+      "Old",
+    );
+    expect(() => parseSceneFile({ sounds: [] })).toThrow(/not a jukebox scene/);
+    expect(() => parseSceneFile({ format: SCENE_FILE_FORMAT, version: 99 })).toThrow(/newer/);
   });
 
   it("skips broken sounds and repairs bad values", () => {
-    const parsed = parseBoardFile({
-      format: BOARD_FILE_FORMAT,
+    const parsed = parseSceneFile({
+      format: SCENE_FILE_FORMAT,
       version: 1,
       name: "  ",
       sounds: [
@@ -90,7 +93,7 @@ describe("board files", () => {
   });
 
   it("makes safe file names", () => {
-    expect(boardFileName("Curse of Strahd: Barovia!")).toBe("curse-of-strahd-barovia.jukebox.json");
-    expect(boardFileName("")).toBe("board.jukebox.json");
+    expect(sceneFileName("Curse of Strahd: Barovia!")).toBe("curse-of-strahd-barovia.jukebox.json");
+    expect(sceneFileName("")).toBe("scene.jukebox.json");
   });
 });

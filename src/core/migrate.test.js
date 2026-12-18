@@ -33,15 +33,15 @@ const legacyCollections = {
 };
 
 describe("migrateLegacy", () => {
-  it("turns collections into boards and tracks into music sounds", () => {
+  it("turns collections into scenes and tracks into music sounds", () => {
     const state = migrateLegacy(legacyTracks, legacyCollections);
     expect(state.version).toBe(SCHEMA_VERSION);
-    expect(state.boards).toEqual([
+    expect(state.scenes).toEqual([
       { id: "default", name: "Default" },
       { id: "c2", name: "Forest" },
     ]);
-    expect(state.activeBoardId).toBe("c2");
-    expect(state.sounds.map((s) => [s.id, s.boardId, s.source.id, s.title])).toEqual([
+    expect(state.activeSceneId).toBe("c2");
+    expect(state.sounds.map((s) => [s.id, s.sceneId, s.source.id, s.title])).toEqual([
       ["t1", "default", "aaaaaaaaaaa", "Tavern"],
       ["t2", "c2", "bbbbbbbbbbb", "Rain"],
       ["t3", "default", "ccccccccccc", "Orphan"],
@@ -57,8 +57,8 @@ describe("migrateLegacy", () => {
 
   it("handles tracks saved before collections existed", () => {
     const state = migrateLegacy({ t1: legacyTracks.t1 }, null);
-    expect(state.boards).toEqual([{ id: "default", name: "Default" }]);
-    expect(state.sounds[0].boardId).toBe("default");
+    expect(state.scenes).toEqual([{ id: "default", name: "Default" }]);
+    expect(state.sounds[0].sceneId).toBe("default");
   });
 });
 
@@ -66,7 +66,7 @@ describe("loadState", () => {
   it("starts fresh when nothing is saved", () => {
     const { state, migrated } = loadState(memoryStorage());
     expect(migrated).toBe(false);
-    expect(state.boards).toHaveLength(1);
+    expect(state.scenes).toHaveLength(1);
     expect(state.sounds).toEqual([]);
   });
 
@@ -102,11 +102,11 @@ describe("loadState", () => {
       }),
     });
     const { state } = loadState(storage);
-    expect(state.activeBoardId).toBe("b1");
+    expect(state.activeSceneId).toBe("b1");
     expect(state.channels.music).toEqual({ volume: 10, muted: false });
     expect(state.channels.ambience.volume).toBe(60);
     expect(state.settings).toEqual({ mode: "play" });
-    expect(state.scenes).toEqual([]);
+    expect(state.scenes).toEqual([{ id: "b1", name: "One" }]);
   });
 
   it("moves sounds from the removed Effects channel to Ambience", () => {
@@ -128,8 +128,48 @@ describe("loadState", () => {
     expect(Object.keys(state.channels)).toEqual(["music", "ambience"]);
   });
 
+  it("turns boards into scenes and saved mixes into scenes of their own", () => {
+    const sound = (id, boardId) => ({
+      id,
+      boardId,
+      channel: "music",
+      title: id,
+      source: { provider: "youtube", id },
+    });
+    const storage = memoryStorage({
+      [STATE_KEY]: JSON.stringify({
+        version: 1,
+        boards: [
+          { id: "b1", name: "Tavern" },
+          { id: "b2", name: "Forest" },
+        ],
+        activeBoardId: "b2",
+        sounds: [sound("s1", "b1"), sound("s2", "b2"), sound("s3", "b1")],
+        scenes: [
+          { id: "m1", boardId: "b1", name: "Brawl", sounds: [{ soundId: "s3", volume: 50 }] },
+          { id: "m2", boardId: "b2", name: "Empty", sounds: [{ soundId: "gone", volume: 50 }] },
+        ],
+      }),
+    });
+    const { state, migrated } = loadState(storage);
+    expect(migrated).toBe(true);
+    expect(state.version).toBe(SCHEMA_VERSION);
+    expect(state.scenes.map((s) => s.name)).toEqual(["Tavern", "Tavern: Brawl", "Forest"]);
+    expect(state.activeSceneId).toBe("b2");
+    expect(state).not.toHaveProperty("boards");
+    const brawl = state.scenes[1].id;
+    expect(state.sounds.map((s) => [s.title, s.sceneId])).toEqual([
+      ["s1", "b1"],
+      ["s2", "b2"],
+      ["s3", "b1"],
+      ["s3", brawl],
+    ]);
+    expect(state.sounds[3].id).not.toBe("s3");
+    expect(state.sounds.some((s) => "boardId" in s)).toBe(false);
+  });
+
   it("ignores corrupt JSON", () => {
     const { state } = loadState(memoryStorage({ [STATE_KEY]: "{nope" }));
-    expect(state.boards).toHaveLength(1);
+    expect(state.scenes).toHaveLength(1);
   });
 });

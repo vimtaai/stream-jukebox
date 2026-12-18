@@ -14,10 +14,10 @@ export const ROW_KEYS = {
 };
 
 /**
- * Works out which key plays which sound on a board: each channel's sounds take
- * its keyboard row (see ROW_KEYS) in board order. Sounds past the end of the
+ * Works out which key plays which sound on a scene: each channel's sounds take
+ * its keyboard row (see ROW_KEYS) in scene order. Sounds past the end of the
  * row get no key.
- * @param {import("./model.js").Sound[]} sounds The board's sounds, in order.
+ * @param {import("./model.js").Sound[]} sounds The scene's sounds, in order.
  * @returns {Map<string, string>} key -> sound id
  */
 export function resolveHotkeys(sounds) {
@@ -44,47 +44,47 @@ function moveItem(list, from, to) {
 }
 
 /**
- * Moves a sound to a position among its own board's sounds. Other boards'
+ * Moves a sound to a position among its own scene's sounds. Other scenes'
  * sounds keep their places in the shared list.
  * @param {import("./model.js").JukeboxState} state
  * @param {string} soundId
- * @param {number} toIndex Position within the board.
+ * @param {number} toIndex Position within the scene.
  * @returns {boolean} Whether anything moved.
  */
 export function moveSound(state, soundId, toIndex) {
   const sound = state.sounds.find((s) => s.id === soundId);
   if (!sound) return false;
   const slots = [];
-  const boardSounds = [];
+  const sceneSounds = [];
   state.sounds.forEach((s, index) => {
-    if (s.boardId === sound.boardId) {
+    if (s.sceneId === sound.sceneId) {
       slots.push(index);
-      boardSounds.push(s);
+      sceneSounds.push(s);
     }
   });
-  const from = boardSounds.indexOf(sound);
-  const to = Math.max(0, Math.min(boardSounds.length - 1, toIndex));
+  const from = sceneSounds.indexOf(sound);
+  const to = Math.max(0, Math.min(sceneSounds.length - 1, toIndex));
   if (from === to) return false;
-  moveItem(boardSounds, from, to);
+  moveItem(sceneSounds, from, to);
   const sounds = [...state.sounds];
-  slots.forEach((slot, i) => (sounds[slot] = boardSounds[i]));
+  slots.forEach((slot, i) => (sounds[slot] = sceneSounds[i]));
   state.sounds = sounds;
   return true;
 }
 
 /**
  * @param {import("./model.js").JukeboxState} state
- * @param {string} boardId
+ * @param {string} sceneId
  * @param {number} toIndex
  * @returns {boolean} Whether anything moved.
  */
-export function moveBoard(state, boardId, toIndex) {
-  const from = state.boards.findIndex((b) => b.id === boardId);
-  const to = Math.max(0, Math.min(state.boards.length - 1, toIndex));
+export function moveScene(state, sceneId, toIndex) {
+  const from = state.scenes.findIndex((b) => b.id === sceneId);
+  const to = Math.max(0, Math.min(state.scenes.length - 1, toIndex));
   if (from < 0 || from === to) return false;
-  const boards = [...state.boards];
-  moveItem(boards, from, to);
-  state.boards = boards;
+  const scenes = [...state.scenes];
+  moveItem(scenes, from, to);
+  state.scenes = scenes;
   return true;
 }
 
@@ -99,7 +99,7 @@ export function removeSound(state, soundId) {
   const sound = state.sounds[index];
   state.sounds = state.sounds.filter((s) => s.id !== soundId);
   return () => {
-    if (!state.boards.some((b) => b.id === sound.boardId)) return;
+    if (!state.scenes.some((b) => b.id === sound.sceneId)) return;
     if (state.sounds.some((s) => s.id === sound.id)) return;
     const sounds = [...state.sounds];
     sounds.splice(Math.min(index, sounds.length), 0, sound);
@@ -108,56 +108,44 @@ export function removeSound(state, soundId) {
 }
 
 /**
- * Removes a board and its sounds. The last board cannot be removed.
+ * Removes a scene and its sounds. The last scene cannot be removed.
  * @param {import("./model.js").JukeboxState} state
- * @param {string} boardId
- * @returns {(() => void) | null} Restores the board, its sounds and their order.
+ * @param {string} sceneId
+ * @returns {(() => void) | null} Restores the scene, its sounds and their order.
  */
-export function removeBoard(state, boardId) {
-  if (state.boards.length <= 1) return null;
-  const boardIndex = state.boards.findIndex((b) => b.id === boardId);
-  if (boardIndex < 0) return null;
-  const board = state.boards[boardIndex];
-  const wasActive = state.activeBoardId === boardId;
+export function removeScene(state, sceneId) {
+  if (state.scenes.length <= 1) return null;
+  const sceneIndex = state.scenes.findIndex((b) => b.id === sceneId);
+  if (sceneIndex < 0) return null;
+  const scene = state.scenes[sceneIndex];
+  const wasActive = state.activeSceneId === sceneId;
   /** @type {[number, import("./model.js").Sound][]} */
   const removed = [];
   state.sounds.forEach((s, index) => {
-    if (s.boardId === boardId) removed.push([index, s]);
+    if (s.sceneId === sceneId) removed.push([index, s]);
   });
 
-  /** @type {[number, import("./model.js").Scene][]} */
-  const removedScenes = [];
-  state.scenes.forEach((s, index) => {
-    if (s.boardId === boardId) removedScenes.push([index, s]);
-  });
-
-  state.sounds = state.sounds.filter((s) => s.boardId !== boardId);
-  state.scenes = state.scenes.filter((s) => s.boardId !== boardId);
-  state.boards = state.boards.filter((b) => b.id !== boardId);
-  if (wasActive) state.activeBoardId = state.boards[Math.max(0, boardIndex - 1)].id;
+  state.sounds = state.sounds.filter((s) => s.sceneId !== sceneId);
+  state.scenes = state.scenes.filter((b) => b.id !== sceneId);
+  if (wasActive) state.activeSceneId = state.scenes[Math.max(0, sceneIndex - 1)].id;
 
   return () => {
-    if (state.boards.some((b) => b.id === board.id)) return;
-    const boards = [...state.boards];
-    boards.splice(Math.min(boardIndex, boards.length), 0, board);
-    state.boards = boards;
+    if (state.scenes.some((b) => b.id === scene.id)) return;
+    const scenes = [...state.scenes];
+    scenes.splice(Math.min(sceneIndex, scenes.length), 0, scene);
+    state.scenes = scenes;
     const sounds = [...state.sounds];
     for (const [index, sound] of removed) {
       sounds.splice(Math.min(index, sounds.length), 0, sound);
     }
     state.sounds = sounds;
-    const scenes = [...state.scenes];
-    for (const [index, scene] of removedScenes) {
-      scenes.splice(Math.min(index, scenes.length), 0, scene);
-    }
-    state.scenes = scenes;
-    if (wasActive) state.activeBoardId = board.id;
+    if (wasActive) state.activeSceneId = scene.id;
   };
 }
 
 /**
  * Puts a sound on a channel, before another sound or at the end of that
- * channel's sounds on its board. Used by dragging pads between channels.
+ * channel's sounds on its scene. Used by dragging pads between channels.
  * @param {import("./model.js").JukeboxState} state
  * @param {string} soundId
  * @param {import("./model.js").ChannelId} channel
@@ -170,14 +158,14 @@ export function placeSound(state, soundId, channel, beforeId = null) {
   const changedChannel = sound.channel !== channel;
   sound.channel = channel;
 
-  const board = state.sounds.filter((s) => s.boardId === sound.boardId);
-  const from = board.indexOf(sound);
-  const target = beforeId ? board.find((s) => s.id === beforeId) : null;
+  const scene = state.sounds.filter((s) => s.sceneId === sound.sceneId);
+  const from = scene.indexOf(sound);
+  const target = beforeId ? scene.find((s) => s.id === beforeId) : null;
   let to;
   if (target) {
-    to = board.indexOf(target);
+    to = scene.indexOf(target);
   } else {
-    const last = board.findLastIndex((s) => s !== sound && s.channel === channel);
+    const last = scene.findLastIndex((s) => s !== sound && s.channel === channel);
     to = last < 0 ? from : last + 1;
   }
   // Removing the sound first shifts later positions down by one.

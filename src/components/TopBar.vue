@@ -1,7 +1,7 @@
 <template>
   <header class="top-bar">
     <strong class="brand">Jukebox</strong>
-    <BoardTabs class="boards" />
+    <SceneTabs class="scenes" />
     <div class="actions">
       <button
         type="button"
@@ -25,7 +25,7 @@
           {{ option.label }}
         </button>
       </div>
-      <BoardMenu />
+      <SceneMenu />
       <button
         type="button"
         class="text fade-all"
@@ -54,7 +54,7 @@
   font-size: 1.15rem;
 }
 
-.boards {
+.scenes {
   flex: 1 1 16rem;
   min-width: 0;
 }
@@ -132,8 +132,8 @@ kbd {
 <script setup>
 import { mixer, setMode, state } from "../core/store.js";
 import { ui } from "../ui.js";
-import BoardMenu from "./BoardMenu.vue";
-import BoardTabs from "./BoardTabs.vue";
+import SceneMenu from "./SceneMenu.vue";
+import SceneTabs from "./SceneTabs.vue";
 
 const MODES = [
   { id: "play", label: "Play" },

@@ -3,7 +3,7 @@
  * exported and (later) sent to the phone remote.
  */
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** @typedef {"music" | "ambience"} ChannelId */
 
@@ -35,7 +35,7 @@ export function normalizeChannel(channel) {
 }
 
 /**
- * @typedef {object} Board
+ * @typedef {object} Scene
  * @property {string} id
  * @property {string} name
  */
@@ -43,7 +43,7 @@ export function normalizeChannel(channel) {
 /**
  * @typedef {object} Sound
  * @property {string} id
- * @property {string} boardId
+ * @property {string} sceneId
  * @property {import("../providers/provider.js").SourceRef} source
  * @property {string} title
  * @property {string} [thumbnail]
@@ -56,15 +56,6 @@ export function normalizeChannel(channel) {
  */
 
 /**
- * A saved mix: which sounds play, and how loud, on one board.
- * @typedef {object} Scene
- * @property {string} id
- * @property {string} boardId
- * @property {string} name
- * @property {{ soundId: string, volume: number }[]} sounds
- */
-
-/**
  * @typedef {object} ChannelSettings
  * @property {number} volume 0-100
  * @property {boolean} muted
@@ -73,11 +64,10 @@ export function normalizeChannel(channel) {
 /**
  * @typedef {object} JukeboxState
  * @property {number} version
- * @property {Board[]} boards In display order.
- * @property {string} activeBoardId
+ * @property {Scene[]} scenes In display order.
+ * @property {string} activeSceneId
  * @property {Sound[]} sounds In display order.
  * @property {Record<ChannelId, ChannelSettings>} channels
- * @property {Scene[]} scenes In display order.
  * @property {number} masterVolume 0-100
  * @property {{ mode: "play" | "edit" }} settings
  */
@@ -88,24 +78,23 @@ export function newId() {
 
 /** @returns {JukeboxState} */
 export function createDefaultState() {
-  const board = { id: newId(), name: "Default" };
+  const scene = { id: newId(), name: "Default" };
   return {
     version: SCHEMA_VERSION,
-    boards: [board],
-    activeBoardId: board.id,
+    scenes: [scene],
+    activeSceneId: scene.id,
     sounds: [],
     channels: {
       music: { volume: 80, muted: false },
       ambience: { volume: 60, muted: false },
     },
-    scenes: [],
     masterVolume: 100,
     settings: { mode: "play" },
   };
 }
 
 /**
- * @param {Omit<Partial<Sound>, "source"> & { boardId: string, source: Sound["source"] }} fields
+ * @param {Omit<Partial<Sound>, "source"> & { sceneId: string, source: Sound["source"] }} fields
  * @returns {Sound}
  */
 export function createSound(fields) {

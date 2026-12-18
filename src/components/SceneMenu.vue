@@ -1,22 +1,22 @@
 <template>
-  <div ref="root" class="board-menu" @keydown.esc.stop.prevent="close(true)">
+  <div ref="root" class="scene-menu" @keydown.esc.stop.prevent="close(true)">
     <button
       ref="trigger"
       type="button"
       class="text trigger"
       aria-haspopup="menu"
       :aria-expanded="open"
-      data-board-menu
+      data-scene-menu
       @click="open ? close() : show()"
     >
-      Board ▾
+      Scene ▾
     </button>
     <div v-if="open" class="menu" role="menu" @click="close()">
-      <button type="button" role="menuitem" @click="ui.renamingBoardId = state.activeBoardId">
-        Rename board
+      <button type="button" role="menuitem" @click="ui.renamingSceneId = state.activeSceneId">
+        Rename scene
       </button>
       <button type="button" role="menuitem" @click="shareDialog.open()">Share link…</button>
-      <button type="button" role="menuitem" data-export-board @click="exportActive">
+      <button type="button" role="menuitem" data-export-scene @click="exportActive">
         Export to file
       </button>
       <button type="button" role="menuitem" @click="fileInput.click()">Import from file…</button>
@@ -28,11 +28,11 @@
         type="button"
         role="menuitem"
         class="danger"
-        :disabled="state.boards.length <= 1"
-        data-delete-board
-        @click="removeActiveBoard"
+        :disabled="state.scenes.length <= 1"
+        data-delete-scene
+        @click="removeActiveScene"
       >
-        Delete board
+        Delete scene
       </button>
     </div>
     <input
@@ -40,7 +40,7 @@
       type="file"
       accept=".json,application/json"
       class="file"
-      data-import-board
+      data-import-scene
       @change="importFile"
     />
     <ShareDialog ref="shareDialog" />
@@ -48,7 +48,7 @@
 </template>
 
 <style scoped>
-.board-menu {
+.scene-menu {
   position: relative;
 }
 
@@ -104,8 +104,8 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
 
-import { state, deleteBoard, exportBoard, importBoard } from "../core/store.js";
-import { boardFileName, parseBoardFile } from "../core/board-file.js";
+import { state, deleteScene, exportScene, importScene } from "../core/store.js";
+import { sceneFileName, parseSceneFile } from "../core/scene-file.js";
 import { notify, ui } from "../ui.js";
 import ShareDialog from "./ShareDialog.vue";
 
@@ -135,11 +135,11 @@ function close(refocus = false) {
 onBeforeUnmount(() => document.removeEventListener("pointerdown", onOutside));
 
 function exportActive() {
-  const file = exportBoard();
+  const file = exportScene();
   const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = boardFileName(file.name);
+  link.download = sceneFileName(file.name);
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
@@ -149,25 +149,25 @@ async function importFile(event) {
   event.target.value = "";
   if (!file) return;
   try {
-    const parsed = parseBoardFile(JSON.parse(await file.text()));
-    const board = importBoard(parsed);
+    const parsed = parseSceneFile(JSON.parse(await file.text()));
+    const scene = importScene(parsed);
     const skipped = parsed.skipped ? ` (${parsed.skipped} broken entries skipped)` : "";
-    notify(`Imported "${board.name}" with ${parsed.sounds.length} sounds${skipped}`);
+    notify(`Imported "${scene.name}" with ${parsed.sounds.length} sounds${skipped}`);
   } catch (error) {
     const message = error instanceof SyntaxError ? "This file is not valid JSON." : error.message;
     notify(message, { tone: "error" });
   }
 }
 
-function removeActiveBoard() {
-  const board = state.boards.find((b) => b.id === state.activeBoardId);
-  const count = state.sounds.filter((s) => s.boardId === board.id).length;
+function removeActiveScene() {
+  const scene = state.scenes.find((b) => b.id === state.activeSceneId);
+  const count = state.sounds.filter((s) => s.sceneId === scene.id).length;
   const message =
     count === 0
-      ? `Delete the empty board "${board.name}"?`
-      : `Delete "${board.name}" and its ${count} sound${count === 1 ? "" : "s"}? You can undo this.`;
+      ? `Delete the empty scene "${scene.name}"?`
+      : `Delete "${scene.name}" and its ${count} sound${count === 1 ? "" : "s"}? You can undo this.`;
   if (!window.confirm(message)) return;
-  const entry = deleteBoard(board.id);
+  const entry = deleteScene(scene.id);
   if (entry) notify(entry.label, { undoId: entry.id });
 }
 </script>

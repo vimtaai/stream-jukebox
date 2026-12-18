@@ -36,10 +36,10 @@ function fakeProvider() {
 
 function setup() {
   const state = createDefaultState();
-  const board = state.boards[0].id;
+  const scene = state.scenes[0].id;
   const add = (id, channel, extra = {}) => {
     const sound = createSound({
-      boardId: board,
+      sceneId: scene,
       source: { provider: "fake", id },
       channel,
       ...extra,
@@ -165,7 +165,7 @@ describe("mixer", () => {
 
   it("reports a sound that cannot start", async () => {
     const { state } = setup();
-    const sound = createSound({ boardId: "b", source: { provider: "fake", id: "x" } });
+    const sound = createSound({ sceneId: "b", source: { provider: "fake", id: "x" } });
     state.sounds.push(sound);
     const onFailed = vi.fn();
     const failing = createMixer({

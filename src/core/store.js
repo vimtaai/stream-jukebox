@@ -3,14 +3,13 @@ import { loadState, saveState } from "./migrate.js";
 import { createMixer } from "./mixer.js";
 import { createSound, newId } from "./model.js";
 import {
-  moveBoard as moveBoardIn,
+  moveScene as moveSceneIn,
   moveSound as moveSoundIn,
   placeSound as placeSoundIn,
-  removeBoard,
+  removeScene,
   removeSound,
 } from "./edit.js";
-import { exportBoard as exportBoardFrom, importBoard as importBoardInto } from "./board-file.js";
-import { captureSounds, planScene } from "./scenes.js";
+import { exportScene as exportSceneFrom, importScene as importSceneInto } from "./scene-file.js";
 import { providers, parseSource } from "../providers/index.js";
 import { notify } from "../ui.js";
 
@@ -66,7 +65,7 @@ watch(
 );
 
 export function activeSounds() {
-  return state.sounds.filter((s) => s.boardId === state.activeBoardId);
+  return state.sounds.filter((s) => s.sceneId === state.activeSceneId);
 }
 
 /** Ids of the sounds playing or loading now. */
@@ -97,18 +96,18 @@ export async function lookUpLink(input) {
 }
 
 /**
- * Adds a sound to the active board (or the board named in the fields).
+ * Adds a sound to the active scene (or the scene named in the fields).
  * @param {Omit<Partial<import("./model.js").Sound>, "source"> &
  *   { source: import("../providers/provider.js").SourceRef }} fields
  */
 export function addSound(fields) {
-  const sound = createSound({ boardId: state.activeBoardId, ...fields });
+  const sound = createSound({ sceneId: state.activeSceneId, ...fields });
   state.sounds.push(sound);
   return sound;
 }
 
 /**
- * Adds a sound from a pasted link to the active board.
+ * Adds a sound from a pasted link to the active scene.
  * @param {string} input
  * @param {{ title?: string, channel?: import("./model.js").ChannelId }} [overrides]
  * @returns {Promise<import("./model.js").Sound | null>} null if the link is not understood.
@@ -179,91 +178,49 @@ export function placeSound(soundId, channel, beforeId = null) {
   return placeSoundIn(state, soundId, channel, beforeId);
 }
 
-export function addBoard(name = "New board") {
-  const board = { id: newId(), name };
-  state.boards.push(board);
-  state.activeBoardId = board.id;
-  return board;
-}
-
-export function renameBoard(boardId, name) {
-  const board = state.boards.find((b) => b.id === boardId);
-  if (board && name) board.name = name;
-}
-
-export function deleteBoard(boardId) {
-  const name = state.boards.find((b) => b.id === boardId)?.name;
-  const restore = removeBoard(state, boardId);
-  return restore ? remember(`Deleted board "${name}"`, restore) : null;
-}
-
-export function moveBoard(boardId, toIndex) {
-  return moveBoardIn(state, boardId, toIndex);
-}
-
-export function setActiveBoard(boardId) {
-  if (state.boards.some((b) => b.id === boardId)) state.activeBoardId = boardId;
-}
-
-/** Switches to the board before (-1) or after (+1) the active one. */
-export function stepBoard(delta) {
-  const index = state.boards.findIndex((b) => b.id === state.activeBoardId);
-  const next = state.boards[(index + delta + state.boards.length) % state.boards.length];
-  if (next) state.activeBoardId = next.id;
-}
-
-/** The active board's scenes, in order. */
-export function boardScenes() {
-  return state.scenes.filter((s) => s.boardId === state.activeBoardId);
-}
-
-/**
- * Saves what is playing on the active board as a new scene.
- * @returns {import("./model.js").Scene | null} null when nothing plays.
- */
-export function saveScene(name) {
-  const sounds = captureSounds(activeSounds(), (id) => mixer.isActive(id));
-  if (sounds.length === 0) return null;
-  const scene = { id: newId(), boardId: state.activeBoardId, name: name || "New scene", sounds };
+export function addScene(name = "New scene") {
+  const scene = { id: newId(), name };
   state.scenes.push(scene);
+  state.activeSceneId = scene.id;
   return scene;
 }
 
-/** Starts a scene's sounds at its volumes and fades out everything else. */
-export function recallScene(sceneId) {
-  const scene = state.scenes.find((s) => s.id === sceneId);
-  if (!scene) return;
-  const plan = planScene(scene, state.sounds, activeIds());
-  for (const [soundId, volume] of plan.volumes) updateSound(soundId, { volume });
-  for (const soundId of plan.stop) mixer.stop(soundId);
-  for (const soundId of plan.start) mixer.play(soundId);
-}
-
 export function renameScene(sceneId, name) {
-  const scene = state.scenes.find((s) => s.id === sceneId);
+  const scene = state.scenes.find((b) => b.id === sceneId);
   if (scene && name) scene.name = name;
 }
 
 export function deleteScene(sceneId) {
-  const index = state.scenes.findIndex((s) => s.id === sceneId);
-  if (index < 0) return null;
-  const [scene] = state.scenes.splice(index, 1);
-  return remember(`Deleted scene "${scene.name}"`, () => {
-    if (state.scenes.includes(scene)) return;
-    state.scenes.splice(Math.min(index, state.scenes.length), 0, scene);
-  });
+  const name = state.scenes.find((b) => b.id === sceneId)?.name;
+  const restore = removeScene(state, sceneId);
+  return restore ? remember(`Deleted scene "${name}"`, restore) : null;
 }
 
-export function exportBoard(boardId = state.activeBoardId) {
-  return exportBoardFrom(state, boardId);
+export function moveScene(sceneId, toIndex) {
+  return moveSceneIn(state, sceneId, toIndex);
 }
 
-/** @param {{ name: string, sounds: import("./board-file.js").BoardFileSound[] }} parsed */
-export function importBoard(parsed) {
-  const board = importBoardInto(state, parsed);
+export function setActiveScene(sceneId) {
+  if (state.scenes.some((b) => b.id === sceneId)) state.activeSceneId = sceneId;
+}
+
+/** Switches to the scene before (-1) or after (+1) the active one. */
+export function stepScene(delta) {
+  const index = state.scenes.findIndex((b) => b.id === state.activeSceneId);
+  const next = state.scenes[(index + delta + state.scenes.length) % state.scenes.length];
+  if (next) state.activeSceneId = next.id;
+}
+
+export function exportScene(sceneId = state.activeSceneId) {
+  return exportSceneFrom(state, sceneId);
+}
+
+/** @param {{ name: string, sounds: import("./scene-file.js").SceneFileSound[] }} parsed */
+export function importScene(parsed) {
+  const scene = importSceneInto(state, parsed);
   const restore = () => {
-    removeBoard(state, board.id);
+    removeScene(state, scene.id);
   };
-  remember(`Imported board "${board.name}"`, restore);
-  return board;
+  remember(`Imported scene "${scene.name}"`, restore);
+  return scene;
 }

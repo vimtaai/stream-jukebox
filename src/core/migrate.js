@@ -3,6 +3,7 @@ import {
   SCHEMA_VERSION,
   createDefaultState,
   createSound,
+  newId,
   normalizeChannel,
 } from "./model.js";
 
@@ -26,7 +27,7 @@ function readJson(storage, key) {
 
 /**
  * Converts the experiment's localStorage data (tracks + collections) into the
- * current state. The old keys are left untouched as a backup.
+ * current state: each collection becomes a scene. The old keys are left untouched as a backup.
  * @param {any} legacyTracks
  * @param {any} legacyCollections
  * @returns {import("./model.js").JukeboxState}
@@ -38,24 +39,24 @@ export function migrateLegacy(legacyTracks, legacyCollections) {
   );
 
   if (collections.length > 0) {
-    state.boards = collections.map((c) => ({ id: c.id, name: String(c.name || "Untitled") }));
+    state.scenes = collections.map((c) => ({ id: c.id, name: String(c.name || "Untitled") }));
   } else {
-    state.boards = [{ id: LEGACY_DEFAULT_COLLECTION, name: "Default" }];
+    state.scenes = [{ id: LEGACY_DEFAULT_COLLECTION, name: "Default" }];
   }
 
-  const boardIds = new Set(state.boards.map((b) => b.id));
-  const fallbackBoard = boardIds.has(LEGACY_DEFAULT_COLLECTION)
+  const sceneIds = new Set(state.scenes.map((b) => b.id));
+  const fallbackScene = sceneIds.has(LEGACY_DEFAULT_COLLECTION)
     ? LEGACY_DEFAULT_COLLECTION
-    : state.boards[0].id;
+    : state.scenes[0].id;
 
-  state.activeBoardId = boardIds.has(legacyCollections?.activeId)
+  state.activeSceneId = sceneIds.has(legacyCollections?.activeId)
     ? legacyCollections.activeId
-    : fallbackBoard;
+    : fallbackScene;
 
   for (const track of Object.values(legacyTracks ?? {})) {
     if (!track || typeof track.videoId !== "string") continue;
     const sound = createSound({
-      boardId: boardIds.has(track.collectionId) ? track.collectionId : fallbackBoard,
+      sceneId: sceneIds.has(track.collectionId) ? track.collectionId : fallbackScene,
       source: { provider: "youtube", id: track.videoId },
       title: String(track.title || "Untitled"),
     });
@@ -68,32 +69,72 @@ export function migrateLegacy(legacyTracks, legacyCollections) {
 }
 
 /**
+ * Turns a version 1 save (boards of sounds, plus saved mixes called scenes)
+ * into version 2, where scenes are the only grouping. Each board becomes a
+ * scene with the same id, name and sounds. Each saved mix becomes its own
+ * scene right after its board's, holding copies of the sounds it played, so
+ * nothing named is lost.
+ * @param {any} saved
+ * @returns {any}
+ */
+export function migrateBoardsToScenes(saved) {
+  const boards = Array.isArray(saved.boards) ? saved.boards : [];
+  const sounds = Array.isArray(saved.sounds) ? saved.sounds : [];
+  const mixes = Array.isArray(saved.scenes)
+    ? saved.scenes.filter((mix) => mix && Array.isArray(mix.sounds))
+    : [];
+  const byId = new Map(sounds.map((sound) => [sound.id, sound]));
+
+  const scenes = [];
+  const nextSounds = sounds.map(({ boardId, ...sound }) => ({ ...sound, sceneId: boardId }));
+  for (const board of boards) {
+    scenes.push({ id: board.id, name: board.name });
+    for (const mix of mixes.filter((m) => m.boardId === board.id)) {
+      const copies = mix.sounds
+        .map((entry) => byId.get(entry?.soundId))
+        .filter(Boolean)
+        .map(({ boardId: _boardId, ...sound }) => ({
+          ...JSON.parse(JSON.stringify(sound)),
+          id: newId(),
+        }));
+      if (copies.length === 0) continue;
+      const scene = { id: newId(), name: `${board.name}: ${mix.name || "Scene"}` };
+      scenes.push(scene);
+      for (const copy of copies) nextSounds.push({ ...copy, sceneId: scene.id });
+    }
+  }
+
+  const { boards: _unused, activeBoardId, ...rest } = saved; // eslint-disable-line no-unused-vars
+  return { ...rest, version: 2, scenes, activeSceneId: activeBoardId, sounds: nextSounds };
+}
+
+/**
  * Fills in anything missing from a saved state so older or partial saves load.
  * @param {any} saved
  * @returns {import("./model.js").JukeboxState}
  */
 export function normalizeState(saved) {
+  if (saved.version < 2) saved = migrateBoardsToScenes(saved);
   const state = createDefaultState();
-  if (Array.isArray(saved.boards) && saved.boards.length > 0) state.boards = saved.boards;
+  if (Array.isArray(saved.scenes) && saved.scenes.length > 0) {
+    state.scenes = saved.scenes
+      .filter((scene) => scene && typeof scene.id === "string")
+      .map((scene) => ({ id: scene.id, name: String(scene.name || "Untitled") }));
+  }
   if (Array.isArray(saved.sounds)) {
     state.sounds = saved.sounds.map((sound) => ({
       ...sound,
       channel: normalizeChannel(sound.channel),
     }));
   }
-  if (Array.isArray(saved.scenes)) {
-    state.scenes = saved.scenes.filter(
-      (scene) => scene && typeof scene.id === "string" && Array.isArray(scene.sounds),
-    );
-  }
   for (const id of CHANNEL_IDS) {
     state.channels[id] = { ...state.channels[id], ...saved.channels?.[id] };
   }
   if (typeof saved.masterVolume === "number") state.masterVolume = saved.masterVolume;
   if (saved.settings?.mode === "edit") state.settings.mode = "edit";
-  state.activeBoardId = state.boards.some((b) => b.id === saved.activeBoardId)
-    ? saved.activeBoardId
-    : state.boards[0].id;
+  state.activeSceneId = state.scenes.some((s) => s.id === saved.activeSceneId)
+    ? saved.activeSceneId
+    : state.scenes[0].id;
   return state;
 }
 
@@ -108,7 +149,7 @@ export function loadState(storage) {
     if (saved.version > SCHEMA_VERSION) {
       console.warn(`Saved data is from a newer version (${saved.version}); loading what we can.`);
     }
-    return { state: normalizeState(saved), migrated: false };
+    return { state: normalizeState(saved), migrated: saved.version < SCHEMA_VERSION };
   }
 
   const legacyTracks = readJson(storage, LEGACY_TRACKS_KEY);

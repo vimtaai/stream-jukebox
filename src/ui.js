@@ -10,8 +10,8 @@ export const ui = reactive({
   toast: null,
   shortcutsOpen: false,
   quickPlayOpen: false,
-  /** Board whose name is being edited in the tabs. @type {string | null} */
-  renamingBoardId: null,
+  /** Scene whose name is being edited in the tabs. @type {string | null} */
+  renamingSceneId: null,
 });
 
 let toastTimer = null;
