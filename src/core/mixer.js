@@ -48,11 +48,11 @@ export function createMixer(options) {
 
   const findSound = (soundId) => state.sounds.find((s) => s.id === soundId);
 
+  // Loudness is set per channel only: there is no per-sound or master volume.
   function effectiveVolume(sound, gain) {
     const channel = state.channels[sound.channel];
     if (!channel || channel.muted) return 0;
-    const value =
-      (sound.volume / 100) * (channel.volume / 100) * (state.masterVolume / 100) * gain * 100;
+    const value = channel.volume * gain;
     return Math.max(0, Math.min(100, Math.round(value)));
   }
 
@@ -246,7 +246,7 @@ export function createMixer(options) {
     internals.get(soundId)?.player?.seek(seconds);
   }
 
-  /** Re-applies volumes after a channel, master or sound volume change. */
+  /** Re-applies volumes after a channel volume or mute change. */
   function refreshVolumes() {
     for (const soundId of internals.keys()) applyVolume(soundId);
   }

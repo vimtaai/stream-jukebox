@@ -64,15 +64,15 @@ afterEach(() => vi.useRealTimers());
 describe("mixer", () => {
   it("fades a sound in to its effective volume", async () => {
     const { add, mixer, players, state } = setup();
-    add("m1", "music", { volume: 50, fadeIn: 2 });
+    add("m1", "music", { volume: 50, fadeIn: 2 }); // sound volume is ignored
     state.channels.music.volume = 80;
     await mixer.play("m1");
     expect(players.m1.playing).toBe(true);
     expect(players.m1.volume).toBe(0);
     vi.advanceTimersByTime(1000);
-    expect(players.m1.volume).toBe(20);
+    expect(players.m1.volume).toBe(40);
     vi.advanceTimersByTime(1000);
-    expect(players.m1.volume).toBe(40); // 50% sound x 80% channel
+    expect(players.m1.volume).toBe(80); // channel volume only
     expect(mixer.voices.m1.status).toBe("playing");
   });
 
@@ -99,14 +99,14 @@ describe("mixer", () => {
     add("a2", "ambience", { fadeIn: 0, volume: 50 });
     await Promise.all([mixer.play("m1"), mixer.play("a1"), mixer.play("a2")]);
     expect(Object.keys(mixer.voices).sort()).toEqual(["a1", "a2", "m1"]);
-    expect([players.m1.volume, players.a1.volume, players.a2.volume]).toEqual([80, 60, 30]);
+    expect([players.m1.volume, players.a1.volume, players.a2.volume]).toEqual([80, 60, 60]);
   });
 
-  it("applies channel, master and mute changes on refresh", async () => {
+  it("applies channel volume and mute changes on refresh", async () => {
     const { add, mixer, players, state } = setup();
     add("a1", "ambience", { fadeIn: 0 });
     await mixer.play("a1");
-    state.masterVolume = 50;
+    state.channels.ambience.volume = 30;
     mixer.refreshVolumes();
     expect(players.a1.volume).toBe(30);
     state.channels.ambience.muted = true;

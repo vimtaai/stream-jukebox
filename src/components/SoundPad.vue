@@ -30,18 +30,6 @@
       </span>
       <span class="detail">{{ view.kind === "idle" ? playsText(sound) : view.time }}</span>
     </button>
-    <label v-if="isActive" class="volume">
-      <span class="volume-label">Vol</span>
-      <input
-        :value="sound.volume"
-        type="range"
-        min="0"
-        max="100"
-        :aria-label="`${sound.title} volume`"
-        @input="updateSound(sound.id, { volume: Number($event.target.value) })"
-      />
-      <span class="value">{{ sound.volume }}</span>
-    </label>
   </article>
 </template>
 
@@ -212,39 +200,12 @@
   }
 }
 
-.volume {
-  align-items: center;
-  display: flex;
-  gap: var(--spacing-md);
-  padding: 0 var(--spacing-lg) var(--spacing-sm);
-
-  .volume-label,
-  .value {
-    color: var(--color-text-light);
-    font-size: 0.8rem;
-  }
-
-  .value {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    width: 1.75rem;
-  }
-
-  input {
-    accent-color: var(--channel);
-    border: none;
-    flex: 1;
-    height: 2rem;
-    outline: none;
-    padding: 0;
-  }
-}
 </style>
 
 <script setup>
 import { computed } from "vue";
 
-import { mixer, updateSound } from "../core/store.js";
+import { mixer } from "../core/store.js";
 import { padState, playsText, useClock } from "../sound-view.js";
 
 const RING = 2 * Math.PI * 9;

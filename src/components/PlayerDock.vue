@@ -33,17 +33,6 @@
       </article>
     </div>
 
-    <label class="master">
-      <span>Master</span>
-      <input
-        v-model.number="state.masterVolume"
-        type="range"
-        min="0"
-        max="100"
-        aria-label="Master volume"
-      />
-      <span class="value">{{ state.masterVolume }}</span>
-    </label>
   </footer>
 </template>
 
@@ -153,29 +142,6 @@
   }
 }
 
-.master {
-  align-items: center;
-  color: var(--color-text-light);
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--spacing-md);
-  margin-left: auto;
-
-  input {
-    accent-color: var(--color-text-dim);
-    border: none;
-    height: var(--touch);
-    outline: none;
-    padding: 0;
-    width: 10rem;
-  }
-
-  .value {
-    color: var(--color-text);
-    font-variant-numeric: tabular-nums;
-    width: 2rem;
-  }
-}
 
 @media (max-width: 640px) {
   .dock {
@@ -186,17 +152,13 @@
     flex-basis: 100%;
     order: 3;
   }
-
-  .master input {
-    width: 7rem;
-  }
 }
 </style>
 
 <script setup>
 import { computed } from "vue";
 
-import { findSound, mixer, state } from "../core/store.js";
+import { findSound, mixer } from "../core/store.js";
 
 const voices = computed(() => Object.values(mixer.voices));
 const titleOf = (soundId) => findSound(soundId)?.title ?? "";
