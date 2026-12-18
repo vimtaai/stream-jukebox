@@ -21,58 +21,42 @@ export function channelLabel(channel) {
 }
 
 /**
- * "Loop · 0:10–0:20", "Once", "Loop".
- * @param {import("./core/model.js").Sound} sound
- */
-export function playsText(sound) {
-  const { start, end } = sound.source;
-  const range =
-    start || end !== undefined
-      ? ` · ${formatTime(start ?? 0)}–${end === undefined ? "end" : formatTime(end)}`
-      : "";
-  return `${sound.loop ? "Loop" : "Once"}${range}`;
-}
-
-/**
  * What a pad shows for a sound right now.
  * @param {import("./core/mixer.js").VoiceStatus | undefined} voice
  * @param {{ current: number, duration: number } | null} position
  * @param {import("./core/model.js").Sound} sound
- * @param {number} now Milliseconds, same clock as the mixer.
  */
-export function padState(voice, position, sound, now) {
-  if (!voice) return { kind: "idle", label: "", progress: 0, time: "", fade: 0 };
+export function padState(voice, position, sound) {
+  if (!voice) return { kind: "idle", label: "", progress: 0, time: "" };
   if (voice.error) {
-    return { kind: "error", label: "Can't play", progress: 0, time: voice.error, fade: 0 };
+    return { kind: "error", label: "Can't play", progress: 0, time: voice.error };
   }
   if (voice.status === "loading") {
-    return { kind: "loading", label: "Loading", progress: 0, time: "Starting the video…", fade: 0 };
+    return { kind: "loading", label: "Loading", progress: 0, time: "Starting the video…" };
   }
 
   const start = sound.source.start ?? 0;
   const end = sound.source.end ?? (position?.duration || sound.duration || 0);
   const current = position?.current ?? start;
   const progress = end > start ? Math.max(0, Math.min(1, (current - start) / (end - start))) : 0;
-  let time = formatTime(current);
-  if (end > 0) time += ` / ${formatTime(end)}`;
+  // Times count within the trimmed part, so the trim itself stays out of sight.
+  let time = formatTime(Math.max(0, current - start));
+  if (end > start) time += ` / ${formatTime(end - start)}`;
 
   const fade = voice.fade;
   if (fade) {
-    const done = Math.max(0, Math.min(1, (now - fade.start) / fade.duration));
-    const left = Math.max(0, (fade.duration - (now - fade.start)) / 1000);
     const fadingOut = fade.direction === "out" || voice.status === "stopping";
     return {
       kind: fadingOut ? "fading-out" : "fading-in",
       label: fadingOut ? "Fading out" : "Fading in",
       progress,
-      time: `${time} · ${left.toFixed(left < 10 ? 1 : 0)} s left`,
-      fade: done,
+      time,
     };
   }
   if (voice.status === "stopping") {
-    return { kind: "fading-out", label: "Stopping", progress, time, fade: 1 };
+    return { kind: "fading-out", label: "Stopping", progress, time };
   }
-  return { kind: "playing", label: "Playing", progress, time, fade: 0 };
+  return { kind: "playing", label: "Playing", progress, time };
 }
 
 const clock = ref(Date.now());
@@ -80,7 +64,7 @@ let clockUsers = 0;
 let clockTimer = null;
 
 /**
- * A shared ticking clock for live displays (times, fade rings). Runs while
+ * A shared ticking clock for live displays (play times). Runs while
  * any component that uses it is mounted.
  */
 export function useClock() {

@@ -13,22 +13,20 @@
           {{ hotkey.toUpperCase() }}
         </kbd>
         <span class="title">{{ sound.title }}</span>
-        <svg v-if="view.fade" class="ring" viewBox="0 0 22 22" aria-hidden="true">
-          <circle cx="11" cy="11" r="9" class="track" />
-          <circle
-            cx="11"
-            cy="11"
-            r="9"
-            class="fill"
-            :stroke-dasharray="`${(view.kind === 'fading-out' ? 1 - view.fade : view.fade) * RING} ${RING}`"
-          />
-        </svg>
+        <span
+          v-if="sound.loop"
+          class="loop"
+          :style="LOOP_ICON"
+          title="Loops"
+          role="img"
+          aria-label="Loops"
+        ></span>
         <span v-if="view.label" class="label">{{ view.label }}</span>
       </span>
       <span v-if="view.kind !== 'idle'" class="bar" aria-hidden="true">
         <span class="bar-fill" :style="{ width: `${view.progress * 100}%` }"></span>
       </span>
-      <span class="detail">{{ view.kind === "idle" ? playsText(sound) : view.time }}</span>
+      <span v-if="view.kind !== 'idle'" class="detail">{{ view.time }}</span>
     </button>
   </article>
 </template>
@@ -144,25 +142,16 @@
   }
 }
 
-.ring {
+.loop {
+  background: var(--color-text-dim);
   flex-shrink: 0;
-  height: 20px;
-  width: 20px;
+  height: 16px;
+  mask: var(--icon) center / contain no-repeat;
+  width: 16px;
 
-  circle {
-    fill: none;
-    stroke-width: 3;
-  }
-
-  .track {
-    stroke: var(--color-background-control-strong);
-  }
-
-  .fill {
-    stroke: var(--channel);
-    stroke-linecap: round;
-    transform: rotate(-90deg);
-    transform-origin: center;
+  .playing &,
+  .fading-in & {
+    background: var(--channel);
   }
 }
 
@@ -199,16 +188,17 @@
     color: var(--color-text-dim);
   }
 }
-
 </style>
 
 <script setup>
 import { computed } from "vue";
 
 import { mixer } from "../core/store.js";
-import { padState, playsText, useClock } from "../sound-view.js";
+import repeatIcon from "../../assets/icons/repeat.svg";
+import { padState, useClock } from "../sound-view.js";
 
-const RING = 2 * Math.PI * 9;
+// A mask, so the icon takes the channel colour while playing.
+const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
 
 const props = defineProps({
   sound: { type: Object, required: true },
@@ -219,8 +209,8 @@ const now = useClock();
 const voice = computed(() => mixer.voices[props.sound.id]);
 const isActive = computed(() => mixer.isActive(props.sound.id));
 const view = computed(() => {
-  // Read the clock so times and fade rings update while the sound plays.
-  const t = now.value;
-  return padState(voice.value, voice.value ? mixer.position(props.sound.id) : null, props.sound, t);
+  // Read the clock so times update while the sound plays.
+  void now.value;
+  return padState(voice.value, voice.value ? mixer.position(props.sound.id) : null, props.sound);
 });
 </script>
