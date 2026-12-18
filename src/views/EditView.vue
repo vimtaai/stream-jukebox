@@ -18,18 +18,6 @@
           @paste="onPaste"
           @keydown.esc="($event.target.blur(), (link = ''))"
         />
-        <span class="add-to">Add to</span>
-        <div class="channels" role="radiogroup" aria-label="Channel for new sounds">
-          <label
-            v-for="id in CHANNEL_IDS"
-            :key="id"
-            :class="{ pill: true, [id]: true, active: ui.addChannel === id }"
-          >
-            <input v-model="ui.addChannel" type="radio" name="add-channel" :value="id" />
-            <span class="channel-icon" :style="ICON_STYLES[id]"></span>
-            {{ CHANNEL_DEFAULTS[id].label }}
-          </label>
-        </div>
         <button type="submit" class="text accent" :disabled="busy || !link.trim()">Add</button>
       </form>
 
@@ -215,57 +203,8 @@
     height: var(--touch);
   }
 
-  .add-to {
-    color: var(--color-text-light);
-  }
-
   button {
     height: var(--touch);
-  }
-}
-
-.channels {
-  display: flex;
-  gap: var(--spacing-sm);
-}
-
-.pill {
-  align-items: center;
-  border: 1px solid var(--color-background-control-strong);
-  border-radius: var(--radius-full);
-  color: var(--color-text-dim);
-  cursor: pointer;
-  display: inline-flex;
-  height: var(--touch);
-  padding: 0 var(--spacing-xl);
-
-  &.music {
-    --channel: var(--color-music);
-  }
-
-  &.ambience {
-    --channel: var(--color-ambience);
-  }
-
-  .channel-icon {
-    margin-right: var(--spacing-sm);
-  }
-
-  &.active {
-    background: color-mix(in srgb, var(--channel) 18%, transparent);
-    border-color: var(--channel);
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  &:focus-within {
-    outline: 3px solid var(--color-accent);
-  }
-
-  input {
-    opacity: 0;
-    pointer-events: none;
-    position: absolute;
   }
 }
 
@@ -306,12 +245,14 @@
     --channel: var(--color-ambience);
   }
 
+  background: color-mix(in srgb, var(--channel) 8%, transparent);
+
   &:hover {
-    background: #ffffff08;
+    background: color-mix(in srgb, var(--channel) 14%, transparent);
   }
 
   &.selected {
-    background: var(--color-background-control);
+    background: color-mix(in srgb, var(--channel) 20%, var(--color-background-control));
     box-shadow: inset 3px 0 0 var(--channel);
   }
 
@@ -402,14 +343,14 @@
 }
 
 .channel-toggle {
-  background: color-mix(in srgb, var(--channel) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--channel) 50%, transparent);
+  background: transparent;
+  border: 0;
   border-radius: var(--radius-full);
   height: var(--touch);
   width: var(--touch);
 
   &:hover {
-    background: color-mix(in srgb, var(--channel) 28%, transparent);
+    background: color-mix(in srgb, var(--channel) 20%, transparent);
   }
 }
 
@@ -494,7 +435,7 @@ import {
   moveSound,
   updateSound,
 } from "../core/store.js";
-import { CHANNEL_DEFAULTS, CHANNEL_IDS } from "../core/model.js";
+import { CHANNEL_IDS } from "../core/model.js";
 import { resolveHotkeys } from "../core/edit.js";
 import { formatTime } from "../core/time.js";
 import { linksFrom, notify, selectSound, ui } from "../ui.js";
@@ -564,7 +505,7 @@ async function addLinks(links) {
   try {
     let last = null;
     for (const item of links) {
-      const sound = await addSoundFromLink(item, { channel: ui.addChannel });
+      const sound = await addSoundFromLink(item, { channel: "music" });
       if (sound) last = sound;
     }
     if (!last) {

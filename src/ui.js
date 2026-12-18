@@ -6,8 +6,6 @@ import { reactive } from "vue";
 export const ui = reactive({
   /** The sound open in the edit drawer. @type {string | null} */
   selectedSoundId: null,
-  /** Channel that pasted links are added to in Edit mode. @type {"music" | "ambience"} */
-  addChannel: "music",
   /** @type {null | { id: number, message: string, undoId?: string, tone?: "error" }} */
   toast: null,
   shortcutsOpen: false,
