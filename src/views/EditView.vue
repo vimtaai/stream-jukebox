@@ -26,6 +26,7 @@
             :class="{ pill: true, [id]: true, active: ui.addChannel === id }"
           >
             <input v-model="ui.addChannel" type="radio" name="add-channel" :value="id" />
+            <span class="channel-icon" :style="ICON_STYLES[id]"></span>
             {{ CHANNEL_DEFAULTS[id].label }}
           </label>
         </div>
@@ -38,15 +39,16 @@
             <tr>
               <th class="grip-cell"><span class="visually-hidden">Reorder</span></th>
               <th>Sound</th>
-              <th>Channel</th>
-              <th>Volume</th>
-              <th>Plays</th>
-              <th>Fades</th>
-              <th>Key</th>
+              <th class="center">Channel</th>
+              <th class="center">Loop</th>
+              <th>Fade in</th>
+              <th>Fade out</th>
+              <th>Trim</th>
+              <th class="center">Key</th>
               <th><span class="visually-hidden">Delete</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody @dragover="onBodyDragOver" @drop.stop.prevent="finishDrag(true)">
             <tr
               v-for="(sound, index) in sounds"
               :key="sound.id"
@@ -55,52 +57,86 @@
                 [sound.channel]: true,
                 selected: sound.id === ui.selectedSoundId,
                 dragging: dragId === sound.id,
-                'drop-before': dropIndex === index && dragFrom > index,
-                'drop-after': dropIndex === index && dragFrom < index,
               }"
               :data-sound-id="sound.id"
-              draggable="true"
-              @click="selectSound(sound.id)"
-              @dragstart="onRowDragStart($event, sound.id, index)"
               @dragover="onRowDragOver($event, index)"
-              @drop.stop.prevent="onRowDrop(index)"
-              @dragend="resetDrag"
             >
-              <td class="grip-cell" aria-hidden="true">
+              <td
+                class="grip-cell"
+                draggable="true"
+                title="Drag to reorder"
+                @dragstart="onRowDragStart($event, sound.id, index)"
+                @dragend="onDragEnd"
+              >
                 <img :src="gripIcon" alt="" class="grip" />
               </td>
-              <td class="title-cell">
+              <td>
+                <div class="title-cell">
+                  <img :src="thumbnailUrl(sound)" alt="" class="thumb" loading="lazy" />
+                  <input
+                    :value="sound.title"
+                    type="text"
+                    class="name"
+                    :aria-label="`Name of ${sound.title}`"
+                    data-sound-name
+                    @change="rename(sound, $event)"
+                    @keydown.enter="$event.target.blur()"
+                    @keydown.esc="(($event.target.value = sound.title), $event.target.blur())"
+                    @keydown.alt.up.prevent="move(sound.id, index - 1)"
+                    @keydown.alt.down.prevent="move(sound.id, index + 1)"
+                  />
+                </div>
+              </td>
+              <td class="center">
                 <button
                   type="button"
-                  class="title-button"
-                  :aria-label="`Edit ${sound.title}`"
-                  data-sound-edit
-                  @click.stop="selectSound(sound.id)"
-                  @keydown.alt.up.prevent="move(sound.id, index - 1)"
-                  @keydown.alt.down.prevent="move(sound.id, index + 1)"
+                  class="channel-toggle"
+                  :aria-label="`${channelLabel(sound.channel)}. Switch to ${channelLabel(otherChannel(sound.channel))}`"
+                  :title="`${channelLabel(sound.channel)} (click to switch to ${channelLabel(otherChannel(sound.channel))})`"
+                  data-sound-channel
+                  @click="switchChannel(sound)"
                 >
-                  <img :src="thumbnailUrl(sound)" alt="" class="thumb" loading="lazy" />
-                  <span class="title">{{ sound.title }}</span>
+                  <span class="channel-icon" :style="ICON_STYLES[sound.channel]"></span>
                 </button>
               </td>
-              <td>
-                <span :class="['channel-pill', sound.channel]">{{
-                  channelLabel(sound.channel)
-                }}</span>
-              </td>
-              <td class="volume-cell" @click.stop>
+              <td class="center">
                 <input
-                  :value="sound.volume"
-                  type="range"
-                  min="0"
-                  max="100"
-                  :aria-label="`${sound.title} volume`"
-                  @input="updateSound(sound.id, { volume: Number($event.target.value) })"
+                  :checked="sound.loop"
+                  type="checkbox"
+                  class="loop"
+                  :aria-label="`Loop ${sound.title}`"
+                  data-sound-loop
+                  @change="updateSound(sound.id, { loop: $event.target.checked })"
                 />
               </td>
-              <td class="muted-text">{{ playsText(sound) }}</td>
-              <td class="muted-text">{{ fadesText(sound) }}</td>
+              <td v-for="key in ['fadeIn', 'fadeOut']" :key="key">
+                <label class="seconds">
+                  <input
+                    :value="sound[key]"
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="0.5"
+                    :aria-label="`${key === 'fadeIn' ? 'Fade in' : 'Fade out'} of ${sound.title}, in seconds`"
+                    :data-sound-fade="key"
+                    @change="setFade(sound, key, $event)"
+                  />
+                  <span aria-hidden="true">s</span>
+                </label>
+              </td>
               <td>
+                <button
+                  type="button"
+                  class="trim"
+                  :aria-label="`Trim ${sound.title}: ${trimText(sound)}`"
+                  data-sound-trim
+                  @click="selectSound(ui.selectedSoundId === sound.id ? null : sound.id)"
+                >
+                  <img :src="scissorsIcon" alt="" />
+                  <span>{{ trimText(sound) }}</span>
+                </button>
+              </td>
+              <td class="center">
                 <kbd v-if="keyFor.get(sound.id)" class="key">{{
                   keyFor.get(sound.id).toUpperCase()
                 }}</kbd>
@@ -112,7 +148,7 @@
                   :aria-label="`Delete ${sound.title}`"
                   title="Delete"
                   data-sound-delete
-                  @click.stop="remove(sound)"
+                  @click="remove(sound)"
                 >
                   <img :src="trashIcon" alt="" />
                 </button>
@@ -126,8 +162,9 @@
         </p>
       </div>
       <p class="hint">
-        Click a sound to edit it. Drag rows, or press Alt+↑/↓, to reorder. Deleting can be undone
-        from the message that appears, or with Ctrl+Z.
+        Edit names, channels, loops and fades right in the table. Drag rows by the handle, or press
+        Alt+↑/↓ in a name, to reorder; keys follow the order. Deleting can be undone from the
+        message that appears, or with Ctrl+Z.
       </p>
     </section>
 
@@ -210,6 +247,10 @@
     --channel: var(--color-ambience);
   }
 
+  .channel-icon {
+    margin-right: var(--spacing-sm);
+  }
+
   &.active {
     background: color-mix(in srgb, var(--channel) 18%, transparent);
     border-color: var(--channel);
@@ -257,8 +298,6 @@
 }
 
 .row {
-  cursor: pointer;
-
   &.music {
     --channel: var(--color-music);
   }
@@ -279,42 +318,32 @@
   &.dragging {
     opacity: 0.4;
   }
-
-  &.drop-before td {
-    box-shadow: inset 0 3px 0 var(--color-accent-strong);
-  }
-
-  &.drop-after td {
-    box-shadow: inset 0 -3px 0 var(--color-accent-strong);
-  }
 }
 
 .grip-cell {
   padding-left: var(--spacing-lg) !important;
   width: 1.5rem;
 
+  cursor: grab;
+
   .grip {
-    cursor: grab;
     opacity: 0.5;
+    pointer-events: none;
+  }
+
+  &:hover .grip {
+    opacity: 1;
   }
 }
 
-.title-button {
-  aspect-ratio: auto;
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-md);
-  gap: var(--spacing-md);
-  height: auto;
-  justify-content: flex-start;
-  max-width: 22rem;
-  min-height: var(--touch);
-  padding: var(--spacing-xs);
-  text-align: left;
+.center {
+  text-align: center !important;
+}
 
-  &:hover {
-    background: transparent;
-  }
+.title-cell {
+  align-items: center;
+  display: flex;
+  gap: var(--spacing-md);
 
   .thumb {
     aspect-ratio: 16 / 9;
@@ -323,38 +352,94 @@
     object-fit: cover;
     width: 64px;
   }
+}
 
-  .title {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+/* Inputs that look like plain text until hovered or focused. */
+.name,
+.seconds input {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  height: var(--touch);
+
+  &:hover {
+    border-color: var(--color-background-control-strong);
+  }
+
+  &:focus {
+    background: var(--color-background);
+    border-color: var(--color-accent);
   }
 }
 
-.channel-pill {
-  border: 1px solid var(--channel);
-  border-radius: var(--radius-full);
-  color: var(--channel);
-  font-size: 0.75rem;
+.name {
+  flex: 1;
   font-weight: 600;
-  padding: 2px var(--spacing-md);
-  white-space: nowrap;
+  min-width: 12rem;
+  text-overflow: ellipsis;
 }
 
-.volume-cell input {
-  accent-color: var(--channel);
-  border: none;
+.seconds {
+  align-items: center;
+  color: var(--color-text-dim);
+  display: inline-flex;
+  gap: var(--spacing-xs);
+
+  input {
+    font-variant-numeric: tabular-nums;
+    padding-right: var(--spacing-xs);
+    text-align: right;
+    width: 4rem;
+  }
+}
+
+.channel-icon {
+  background: var(--channel, currentColor);
+  display: inline-block;
+  height: 1.25rem;
+  mask: var(--icon) center / contain no-repeat;
+  width: 1.25rem;
+}
+
+.channel-toggle {
+  background: color-mix(in srgb, var(--channel) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--channel) 50%, transparent);
+  border-radius: var(--radius-full);
   height: var(--touch);
-  outline: none;
-  padding: 0;
-  width: 120px;
+  width: var(--touch);
+
+  &:hover {
+    background: color-mix(in srgb, var(--channel) 28%, transparent);
+  }
 }
 
-.muted-text {
+.loop {
+  accent-color: var(--channel);
+  cursor: pointer;
+  height: 1.25rem;
+  width: 1.25rem;
+}
+
+.trim {
+  aspect-ratio: auto;
+  background: transparent;
+  border: 1px solid transparent;
   color: var(--color-text-dim);
   font-variant-numeric: tabular-nums;
+  gap: var(--spacing-sm);
+  height: var(--touch);
+  padding: 0 var(--spacing-md);
   white-space: nowrap;
+
+  img {
+    opacity: 0.7;
+  }
+
+  &:hover {
+    background: transparent;
+    border-color: var(--color-background-control-strong);
+    color: var(--color-text);
+  }
 }
 
 .key {
@@ -405,17 +490,28 @@ import {
   addSoundFromLink,
   deleteSound,
   findSound,
+  mixer,
   moveSound,
   updateSound,
 } from "../core/store.js";
 import { CHANNEL_DEFAULTS, CHANNEL_IDS } from "../core/model.js";
 import { resolveHotkeys } from "../core/edit.js";
+import { formatTime } from "../core/time.js";
 import { linksFrom, notify, selectSound, ui } from "../ui.js";
-import { channelLabel, playsText, thumbnailUrl } from "../sound-view.js";
+import { channelLabel, thumbnailUrl } from "../sound-view.js";
 import SoundDrawer from "../components/SoundDrawer.vue";
 
 import gripIcon from "../../assets/icons/grip-vertical.svg";
 import trashIcon from "../../assets/icons/trash.svg";
+import scissorsIcon from "../../assets/icons/scissors.svg";
+import musicIcon from "../../assets/icons/music.svg";
+import ambienceIcon from "../../assets/icons/trees.svg";
+
+// The icons are masks, so they take the channel's colour.
+const ICON_STYLES = {
+  music: { "--icon": `url("${musicIcon}")` },
+  ambience: { "--icon": `url("${ambienceIcon}")` },
+};
 
 const sounds = computed(() => activeSounds());
 const selected = computed(() => {
@@ -428,8 +524,34 @@ const keyFor = computed(() => {
   return byId;
 });
 
-const fadesText = (sound) =>
-  `${sound.fadeIn ? `${sound.fadeIn} s` : "—"} / ${sound.fadeOut ? `${sound.fadeOut} s` : "—"}`;
+/** "Whole video", "0:10–0:20", "0:10–end". */
+function trimText(sound) {
+  const { start, end } = sound.source;
+  if (!start && end === undefined) return "Whole video";
+  return `${formatTime(start ?? 0)}–${end === undefined ? "end" : formatTime(end)}`;
+}
+
+// Editing in the table
+
+function rename(sound, event) {
+  const title = event.target.value.trim() || "Untitled";
+  updateSound(sound.id, { title });
+  event.target.value = title;
+}
+
+function setFade(sound, key, event) {
+  const value = Math.max(0, Math.min(60, Number(event.target.value) || 0));
+  updateSound(sound.id, { [key]: value });
+  event.target.value = value;
+}
+
+const otherChannel = (channel) => CHANNEL_IDS.find((id) => id !== channel);
+
+function switchChannel(sound) {
+  // Moving to another channel changes the mixing rules, so stop it first.
+  if (mixer.isActive(sound.id)) mixer.stop(sound.id);
+  updateSound(sound.id, { channel: otherChannel(sound.channel) });
+}
 
 // Adding
 
@@ -450,7 +572,6 @@ async function addLinks(links) {
       return;
     }
     link.value = "";
-    selectSound(last.id);
     notify(`Added "${last.title}"`);
   } finally {
     busy.value = false;
@@ -488,41 +609,52 @@ function onDrop(event) {
   addLinks(linksFrom(event.dataTransfer));
 }
 
-// Reordering
+// Reordering: the dragged row moves as soon as the pointer passes the middle
+// of another row. Dropping outside the table, or pressing Esc, puts it back.
 
 const dragId = ref(null);
-const dragFrom = ref(-1);
-const dropIndex = ref(null);
+let dragOrigin = -1;
+let dropped = false;
 
 function onRowDragStart(event, soundId, index) {
   dragId.value = soundId;
-  dragFrom.value = index;
+  dragOrigin = index;
+  dropped = false;
   event.dataTransfer.effectAllowed = "move";
   event.dataTransfer.setData("text/x-jukebox-sound", soundId);
+  const row = event.target.closest("tr");
+  if (row) event.dataTransfer.setDragImage(row, 16, row.offsetHeight / 2);
+}
+
+function onBodyDragOver(event) {
+  if (!dragId.value) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
 }
 
 function onRowDragOver(event, index) {
   if (!dragId.value) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = "move";
-  dropIndex.value = index;
+  const from = sounds.value.findIndex((s) => s.id === dragId.value);
+  if (from < 0 || from === index) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const pastMiddle = event.clientY - rect.top > rect.height / 2;
+  if (index > from ? pastMiddle : !pastMiddle) moveSound(dragId.value, index);
 }
 
-function onRowDrop(index) {
-  if (dragId.value) moveSound(dragId.value, index);
-  resetDrag();
+function finishDrag(isDrop) {
+  if (isDrop) dropped = true;
 }
 
-function resetDrag() {
+function onDragEnd() {
+  if (!dropped && dragId.value) moveSound(dragId.value, dragOrigin);
   dragId.value = null;
-  dragFrom.value = -1;
-  dropIndex.value = null;
+  dragOrigin = -1;
 }
 
 async function move(soundId, toIndex) {
   if (!moveSound(soundId, toIndex)) return;
   await nextTick();
-  document.querySelector(`[data-sound-id="${CSS.escape(soundId)}"] [data-sound-edit]`)?.focus();
+  document.querySelector(`[data-sound-id="${CSS.escape(soundId)}"] [data-sound-name]`)?.focus();
 }
 
 function remove(sound) {

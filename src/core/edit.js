@@ -3,13 +3,9 @@
  * that puts things back, which the store keeps for undo.
  */
 
-/** Global shortcuts; they cannot be used as a sound's hotkey. */
-export const RESERVED_KEYS = new Set(["[", "]", "/", "?", " "]);
-
 /**
- * Keys a channel's sounds get by position when they have no hotkey of their
- * own, following the keyboard's rows: Music on the digits, Ambience on the
- * letter rows.
+ * Keys a channel's sounds get by position, following the keyboard's rows:
+ * Music on the digits, Ambience on the letter rows.
  * @type {Record<import("./model.js").ChannelId, string[]>}
  */
 export const ROW_KEYS = {
@@ -18,37 +14,19 @@ export const ROW_KEYS = {
 };
 
 /**
- * Cleans up a hotkey: one letter or digit, lower case.
- * @param {unknown} key
- * @returns {string | undefined}
- */
-export function normalizeHotkey(key) {
-  if (typeof key !== "string") return undefined;
-  const value = key.trim().toLowerCase();
-  return /^[a-z0-9]$/.test(value) ? value : undefined;
-}
-
-/**
- * Works out which key plays which sound on a board. A sound's own hotkey wins;
- * otherwise each channel's sounds take the next free key of its keyboard row
- * (see ROW_KEYS), in board order.
+ * Works out which key plays which sound on a board: each channel's sounds take
+ * its keyboard row (see ROW_KEYS) in board order. Sounds past the end of the
+ * row get no key.
  * @param {import("./model.js").Sound[]} sounds The board's sounds, in order.
  * @returns {Map<string, string>} key -> sound id
  */
 export function resolveHotkeys(sounds) {
   const keys = new Map();
-  for (const sound of sounds) {
-    const key = normalizeHotkey(sound.hotkey);
-    if (key && !keys.has(key)) keys.set(key, sound.id);
-  }
   for (const [channel, row] of Object.entries(ROW_KEYS)) {
-    const free = row.filter((key) => !keys.has(key));
-    for (const sound of sounds) {
-      if (sound.channel !== channel || normalizeHotkey(sound.hotkey)) continue;
-      const key = free.shift();
-      if (!key) break;
-      keys.set(key, sound.id);
-    }
+    const channelSounds = sounds.filter((sound) => sound.channel === channel);
+    row.forEach((key, i) => {
+      if (channelSounds[i]) keys.set(key, channelSounds[i].id);
+    });
   }
   return keys;
 }

@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultState, createSound } from "./model.js";
-import {
-  moveBoard,
-  moveSound,
-  normalizeHotkey,
-  removeBoard,
-  removeSound,
-  resolveHotkeys,
-} from "./edit.js";
+import { moveBoard, moveSound, removeBoard, removeSound, resolveHotkeys } from "./edit.js";
 
 function setup() {
   const state = createDefaultState();
@@ -94,31 +87,21 @@ describe("removeBoard", () => {
 });
 
 describe("hotkeys", () => {
-  it("normalizes to one letter or digit", () => {
-    expect(normalizeHotkey("T")).toBe("t");
-    expect(normalizeHotkey("7")).toBe("7");
-    expect(normalizeHotkey("[")).toBeUndefined();
-    expect(normalizeHotkey("ab")).toBeUndefined();
-    expect(normalizeHotkey(undefined)).toBeUndefined();
-  });
-
-  it("gives own keys first, then each channel's keyboard row by position", () => {
+  it("gives each channel its keyboard row by board order", () => {
     const sounds = [
       { id: "m1", channel: "music" },
-      { id: "a1", channel: "ambience", hotkey: "t" },
-      { id: "m2", channel: "music", hotkey: "1" },
+      { id: "a1", channel: "ambience", hotkey: "t" }, // old own keys are ignored
+      { id: "m2", channel: "music" },
       { id: "a2", channel: "ambience" },
-      { id: "m3", channel: "music" },
-      { id: "a3", channel: "ambience", hotkey: "t" }, // duplicate: first one wins
-      { id: "a4", channel: "ambience" },
     ];
     const keys = resolveHotkeys(/** @type {any} */ (sounds));
-    expect(keys.get("t")).toBe("a1");
-    expect(keys.get("1")).toBe("m2");
-    expect(keys.get("2")).toBe("m1"); // 1 is claimed, so the next digit
-    expect(keys.get("3")).toBe("m3");
-    expect(keys.get("q")).toBe("a2");
-    expect(keys.get("w")).toBe("a4");
-    expect([...keys.values()]).not.toContain("a3");
+    expect(Object.fromEntries(keys)).toEqual({ 1: "m1", 2: "m2", q: "a1", w: "a2" });
+  });
+
+  it("runs out of keys after the row ends", () => {
+    const sounds = Array.from({ length: 11 }, (_, i) => ({ id: `m${i}`, channel: "music" }));
+    const keys = resolveHotkeys(/** @type {any} */ (sounds));
+    expect(keys.size).toBe(10);
+    expect([...keys.values()]).not.toContain("m10");
   });
 });

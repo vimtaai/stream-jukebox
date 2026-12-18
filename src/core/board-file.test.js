@@ -18,7 +18,6 @@ function stateWithBoard() {
       source: { provider: "youtube", id: "dQw4w9WgXcQ", start: 10, end: 70 },
       title: "Lute",
       channel: "music",
-      hotkey: "l",
     }),
     createSound({
       boardId,
@@ -50,7 +49,6 @@ describe("board files", () => {
       start: 10,
       end: 70,
     });
-    expect(imported[0].hotkey).toBe("l");
     expect(imported[1].volume).toBe(40);
     const originalIds = state.sounds.filter((s) => s.boardId === boardId).map((s) => s.id);
     expect(originalIds).not.toContain(imported[0].id);
