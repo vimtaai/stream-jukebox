@@ -47,6 +47,8 @@
 
 <style scoped>
 .pad {
+  /* The pad's own color: its channel, orange while playing, red on error. */
+  --pad-color: var(--channel);
   --progress: 0;
   background: var(--color-pad);
   border: 2px solid var(--color-pad-border);
@@ -74,6 +76,7 @@
   &.playing,
   &.fading-in,
   &.fading-out {
+    --pad-color: var(--color-playing);
     background: var(--color-background-control);
     border-color: color-mix(in srgb, var(--color-playing) 25%, var(--color-pad-border));
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-playing) 15%, transparent);
@@ -84,6 +87,7 @@
   }
 
   &.error {
+    --pad-color: #fb7185;
     background: #2a1220;
     border-color: #fb7185;
   }
@@ -144,6 +148,14 @@
 
   &:hover {
     background: transparent;
+  }
+
+  /* Pressed and focused pads keep their own color instead of the global blue. */
+  &:focus,
+  &:active {
+    outline-color: color-mix(in srgb, var(--pad-color) 60%, transparent);
+    /* Outside the pad's border, so the progress track stays visible. */
+    outline-offset: 2px;
   }
 }
 
