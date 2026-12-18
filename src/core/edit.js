@@ -154,3 +154,34 @@ export function removeBoard(state, boardId) {
     if (wasActive) state.activeBoardId = board.id;
   };
 }
+
+/**
+ * Puts a sound on a channel, before another sound or at the end of that
+ * channel's sounds on its board. Used by dragging pads between channels.
+ * @param {import("./model.js").JukeboxState} state
+ * @param {string} soundId
+ * @param {import("./model.js").ChannelId} channel
+ * @param {string | null} [beforeId] Sound to land in front of; null for the end.
+ * @returns {boolean} Whether anything changed.
+ */
+export function placeSound(state, soundId, channel, beforeId = null) {
+  const sound = state.sounds.find((s) => s.id === soundId);
+  if (!sound || soundId === beforeId) return false;
+  const changedChannel = sound.channel !== channel;
+  sound.channel = channel;
+
+  const board = state.sounds.filter((s) => s.boardId === sound.boardId);
+  const from = board.indexOf(sound);
+  const target = beforeId ? board.find((s) => s.id === beforeId) : null;
+  let to;
+  if (target) {
+    to = board.indexOf(target);
+  } else {
+    const last = board.findLastIndex((s) => s !== sound && s.channel === channel);
+    to = last < 0 ? from : last + 1;
+  }
+  // Removing the sound first shifts later positions down by one.
+  if (to > from) to -= 1;
+  const moved = moveSound(state, soundId, to);
+  return changedChannel || moved;
+}

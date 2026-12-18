@@ -5,6 +5,7 @@ import { createSound, newId } from "./model.js";
 import {
   moveBoard as moveBoardIn,
   moveSound as moveSoundIn,
+  placeSound as placeSoundIn,
   removeBoard,
   removeSound,
 } from "./edit.js";
@@ -55,7 +56,7 @@ watch(
   () => [
     state.masterVolume,
     ...Object.values(state.channels).flatMap((c) => [c.volume, c.muted]),
-    ...state.sounds.map((s) => s.volume),
+    ...state.sounds.flatMap((s) => [s.volume, s.channel]),
   ],
   () => mixer.refreshVolumes(),
 );
@@ -171,6 +172,11 @@ export function deleteSound(soundId) {
 
 export function moveSound(soundId, toIndex) {
   return moveSoundIn(state, soundId, toIndex);
+}
+
+/** Moves a sound onto a channel, before another sound or at the channel's end. */
+export function placeSound(soundId, channel, beforeId = null) {
+  return placeSoundIn(state, soundId, channel, beforeId);
 }
 
 export function addBoard(name = "New board") {

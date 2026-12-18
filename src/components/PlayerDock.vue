@@ -33,12 +33,24 @@
       </article>
     </div>
 
+    <div
+      v-if="draggedPad"
+      :class="{ trash: true, over: overTrash }"
+      data-delete-zone
+      @dragover="onTrashOver"
+      @dragleave="overTrash = false"
+      @drop.prevent="onTrashDrop"
+    >
+      <span class="trash-icon" :style="TRASH_ICON" aria-hidden="true"></span>
+      Drop here to delete
+    </div>
   </footer>
 </template>
 
 <style scoped>
 .dock {
   align-items: center;
+  position: relative;
   background: var(--color-background);
   border-top: 1px solid var(--color-background-control);
   display: flex;
@@ -142,6 +154,40 @@
   }
 }
 
+.trash {
+  align-items: center;
+  background: color-mix(in srgb, var(--color-negative-strong) 20%, var(--color-background));
+  border: 2px dashed var(--color-negative-strong);
+  border-radius: var(--radius-lg);
+  color: var(--color-text);
+  display: flex;
+  font-size: 1.1rem;
+  font-weight: 600;
+  gap: var(--spacing-md);
+  inset: var(--spacing-sm) var(--spacing-2xl);
+  justify-content: center;
+  min-height: 4.5rem;
+  position: absolute;
+  transition: background var(--transition-fast);
+  z-index: 1;
+
+  /* With nothing playing the bar is short; grow the zone upwards. */
+  .empty & {
+    top: auto;
+  }
+
+  &.over {
+    background: var(--color-negative-strong);
+  }
+}
+
+.trash-icon {
+  background: currentColor;
+  pointer-events: none;
+  height: 24px;
+  mask: var(--icon) center / contain no-repeat;
+  width: 24px;
+}
 
 @media (max-width: 640px) {
   .dock {
@@ -156,11 +202,33 @@
 </style>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
-import { findSound, mixer } from "../core/store.js";
+import { deleteSound, findSound, mixer } from "../core/store.js";
+import trashIcon from "../../assets/icons/trash.svg";
+import { PAD_TYPE, draggedPad, isPadDrag } from "../pad-drag.js";
+import { notify } from "../ui.js";
+
+const TRASH_ICON = { "--icon": `url("${trashIcon}")` };
 
 const voices = computed(() => Object.values(mixer.voices));
 const titleOf = (soundId) => findSound(soundId)?.title ?? "";
 const channelOf = (soundId) => findSound(soundId)?.channel ?? "music";
+
+const overTrash = ref(false);
+
+function onTrashOver(event) {
+  if (!isPadDrag(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  overTrash.value = true;
+}
+
+function onTrashDrop(event) {
+  overTrash.value = false;
+  const soundId = event.dataTransfer.getData(PAD_TYPE) || draggedPad.value;
+  draggedPad.value = null;
+  const entry = soundId && deleteSound(soundId);
+  if (entry) notify(entry.label, { undoId: entry.id });
+}
 </script>

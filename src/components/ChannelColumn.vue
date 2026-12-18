@@ -4,7 +4,7 @@
     :aria-label="`${label} channel`"
     :data-channel="channel"
     @dragover="onDragOver"
-    @dragleave="dropping = false"
+    @dragleave="onDragLeave"
     @drop.prevent="onDrop"
   >
     <header class="header">
@@ -53,6 +53,7 @@
         :key="sound.id"
         :sound="sound"
         :hotkey="keys.get(sound.id) ?? ''"
+        :drop-side="dropAt?.id === sound.id ? dropAt.side : ''"
       />
       <p v-if="sounds.length === 0" class="empty">
         Drop a YouTube link here, or add sounds in Edit mode.
@@ -172,9 +173,10 @@
 <script setup>
 import { computed, ref } from "vue";
 
-import { addSoundFromLink, mixer, state } from "../core/store.js";
+import { addSoundFromLink, mixer, placeSound, state } from "../core/store.js";
 import { CHANNEL_DEFAULTS } from "../core/model.js";
 import { linksFrom, notify } from "../ui.js";
+import { PAD_TYPE, draggedPad, isPadDrag } from "../pad-drag.js";
 import SoundPad from "./SoundPad.vue";
 
 const props = defineProps({
@@ -193,8 +195,17 @@ const anyPlaying = computed(() =>
 );
 
 const dropping = ref(false);
+/** Pad a dragged pad will land next to: { id, side: "before" | "after" }. */
+const dropAt = ref(null);
 
 function onDragOver(event) {
+  if (isPadDrag(event)) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    dropping.value = true;
+    dropAt.value = padUnder(event);
+    return;
+  }
   const types = [...(event.dataTransfer?.types ?? [])];
   if (!types.includes("text/uri-list") && !types.includes("text/plain")) return;
   event.preventDefault();
@@ -202,8 +213,36 @@ function onDragOver(event) {
   dropping.value = true;
 }
 
+/** The pad under the pointer and which half of it, or null for the column's end. */
+function padUnder(event) {
+  const pad = event.target.closest?.("[data-sound-id]");
+  const id = pad?.dataset.soundId;
+  if (!id || id === draggedPad.value) return null;
+  const rect = pad.getBoundingClientRect();
+  return { id, side: event.clientX < rect.left + rect.width / 2 ? "before" : "after" };
+}
+
+function onDragLeave(event) {
+  if (event.currentTarget.contains(event.relatedTarget)) return;
+  dropping.value = false;
+  dropAt.value = null;
+}
+
 async function onDrop(event) {
   dropping.value = false;
+  if (isPadDrag(event)) {
+    const soundId = event.dataTransfer.getData(PAD_TYPE) || draggedPad.value;
+    const at = padUnder(event);
+    dropAt.value = null;
+    draggedPad.value = null;
+    let beforeId = at?.id ?? null;
+    if (at?.side === "after") {
+      const index = props.sounds.findIndex((s) => s.id === at.id);
+      beforeId = props.sounds.slice(index + 1).find((s) => s.id !== soundId)?.id ?? null;
+    }
+    if (soundId) placeSound(soundId, props.channel, beforeId);
+    return;
+  }
   const links = linksFrom(event.dataTransfer);
   let added = 0;
   for (const link of links) {

@@ -1,5 +1,18 @@
 <template>
-  <article :class="['pad', view.kind]" :data-sound-id="sound.id" :data-state="view.kind">
+  <article
+    :class="[
+      'pad',
+      view.kind,
+      { dragging: draggedPad === sound.id },
+      dropSide && `drop-${dropSide}`,
+    ]"
+    :data-sound-id="sound.id"
+    :data-state="view.kind"
+    draggable="true"
+    title="Drag to another channel, or onto the player bar to delete"
+    @dragstart="onDragStart"
+    @dragend="draggedPad = null"
+  >
     <button
       type="button"
       class="main"
@@ -69,6 +82,19 @@
   &.error {
     background: #2a1220;
     border-color: #fb7185;
+  }
+
+  &.dragging {
+    opacity: 0.4;
+  }
+
+  /* Where a dragged pad will land. */
+  &.drop-before {
+    box-shadow: -6px 0 0 -2px var(--channel);
+  }
+
+  &.drop-after {
+    box-shadow: 6px 0 0 -2px var(--channel);
   }
 }
 
@@ -196,6 +222,7 @@ import { computed } from "vue";
 import { mixer } from "../core/store.js";
 import repeatIcon from "../../assets/icons/repeat.svg";
 import { padState, useClock } from "../sound-view.js";
+import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 
 // A mask, so the icon takes the channel colour while playing.
 const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
@@ -203,7 +230,15 @@ const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
 const props = defineProps({
   sound: { type: Object, required: true },
   hotkey: { type: String, default: "" },
+  /** "before" or "after" while another pad is dragged over this one. */
+  dropSide: { type: String, default: "" },
 });
+
+function onDragStart(event) {
+  event.dataTransfer.setData(PAD_TYPE, props.sound.id);
+  event.dataTransfer.effectAllowed = "move";
+  draggedPad.value = props.sound.id;
+}
 
 const now = useClock();
 const voice = computed(() => mixer.voices[props.sound.id]);
