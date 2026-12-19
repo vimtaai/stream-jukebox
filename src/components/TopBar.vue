@@ -3,19 +3,17 @@
     <strong class="brand">Jukebox</strong>
     <SceneTabs class="scenes" />
     <div class="actions">
-      <div class="mode" role="group" aria-label="Mode">
-        <button
-          v-for="option in MODES"
-          :key="option.id"
-          type="button"
-          :class="{ text: true, selected: state.settings.mode === option.id }"
-          :aria-pressed="state.settings.mode === option.id"
-          :data-mode="option.id"
-          @click="setMode(option.id)"
-        >
-          {{ option.label }}
-        </button>
-      </div>
+      <button
+        type="button"
+        :class="{ 'edit-toggle': true, selected: editing }"
+        :aria-pressed="editing"
+        aria-label="Edit"
+        :title="editing ? 'Done editing' : 'Edit sounds'"
+        data-edit-toggle
+        @click="setMode(editing ? 'play' : 'edit')"
+      >
+        <span class="icon" :style="EDIT_ICON" aria-hidden="true"></span>
+      </button>
       <SceneMenu />
       <button
         type="button"
@@ -70,24 +68,21 @@ kbd {
   padding: 2px 6px;
 }
 
-.mode {
-  background: var(--color-background-control);
-  border-radius: var(--radius-lg);
-  display: flex;
-  padding: 3px;
+.edit-toggle {
+  height: var(--touch);
+  width: var(--touch);
 
-  button {
-    background: transparent;
-    border: none;
-    border-radius: var(--radius-md);
-    color: var(--color-text-dim);
-    height: calc(var(--touch) - 6px);
+  .icon {
+    background: currentColor;
+    height: 1.25rem;
+    mask: var(--icon) center / contain no-repeat;
+    width: 1.25rem;
+  }
 
-    &.selected {
-      background: var(--color-text);
-      color: var(--color-background);
-      font-weight: 700;
-    }
+  &.selected {
+    background: var(--color-text);
+    border-color: var(--color-text);
+    color: var(--color-background);
   }
 }
 
@@ -116,12 +111,15 @@ kbd {
 </style>
 
 <script setup>
+import { computed } from "vue";
+
 import { mixer, setMode, state } from "../core/store.js";
 import SceneMenu from "./SceneMenu.vue";
 import SceneTabs from "./SceneTabs.vue";
 
-const MODES = [
-  { id: "play", label: "Play" },
-  { id: "edit", label: "Edit" },
-];
+import editIcon from "../../assets/icons/edit.svg";
+
+const editing = computed(() => state.settings.mode === "edit");
+// A mask, so the icon follows the button's text color.
+const EDIT_ICON = { "--icon": `url("${editIcon}")` };
 </script>
