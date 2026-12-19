@@ -83,8 +83,14 @@
   }
 }
 
+/* Stays at the top of the scrolling content while the pads scroll under it. */
 .header {
+  background: var(--color-panel);
   border-bottom: 1px solid var(--color-background-control);
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: var(--spacing-md);
@@ -214,13 +220,40 @@ function onDragOver(event) {
   dropping.value = true;
 }
 
-/** The pad under the pointer and which half of it, or null for the column's end. */
+/**
+ * The pad nearest the pointer and which side of it, or null for the column's
+ * end. Measured by position, not by the element under the pointer, so drops in
+ * the gaps between pads (where the drop marker is drawn) still land there.
+ * In a single-column grid the pads stack, so the halves are top and bottom.
+ */
 function padUnder(event) {
-  const pad = event.target.closest?.("[data-sound-id]");
-  const id = pad?.dataset.soundId;
-  if (!id || id === draggedPad.value) return null;
-  const rect = pad.getBoundingClientRect();
-  return { id, side: event.clientX < rect.left + rect.width / 2 ? "before" : "after" };
+  const grid = event.currentTarget.querySelector(".pads");
+  const pads = [...(grid?.querySelectorAll("[data-sound-id]") ?? [])].filter(
+    (pad) => pad.dataset.soundId !== draggedPad.value,
+  );
+  const x = event.clientX;
+  const y = event.clientY;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const pad of pads) {
+    const rect = pad.getBoundingClientRect();
+    const dx = Math.max(rect.left - x, 0, x - rect.right);
+    const dy = Math.max(rect.top - y, 0, y - rect.bottom);
+    const distance = Math.hypot(dx, dy);
+    if (distance < bestDistance) {
+      best = { pad, rect };
+      bestDistance = distance;
+    }
+  }
+  // Far below or beside every pad: the end of the column.
+  if (!best || bestDistance > 48) return null;
+  const { pad, rect } = best;
+  const stacked = rect.width > grid.getBoundingClientRect().width / 2;
+  const before = stacked ? y < rect.top + rect.height / 2 : x < rect.left + rect.width / 2;
+  return {
+    id: pad.dataset.soundId,
+    side: stacked ? (before ? "above" : "below") : before ? "before" : "after",
+  };
 }
 
 function onDragLeave(event) {
@@ -237,7 +270,7 @@ async function onDrop(event) {
     dropAt.value = null;
     draggedPad.value = null;
     let beforeId = at?.id ?? null;
-    if (at?.side === "after") {
+    if (at?.side === "after" || at?.side === "below") {
       const index = props.sounds.findIndex((s) => s.id === at.id);
       beforeId = props.sounds.slice(index + 1).find((s) => s.id !== soundId)?.id ?? null;
     }

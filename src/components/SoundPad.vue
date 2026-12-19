@@ -114,6 +114,14 @@
   &.drop-after {
     box-shadow: 6px 0 0 -2px var(--channel);
   }
+
+  &.drop-above {
+    box-shadow: 0 -6px 0 -2px var(--channel);
+  }
+
+  &.drop-below {
+    box-shadow: 0 6px 0 -2px var(--channel);
+  }
 }
 
 .progress {
