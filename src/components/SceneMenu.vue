@@ -3,15 +3,18 @@
     <button
       ref="trigger"
       type="button"
-      class="text trigger"
+      class="trigger"
       aria-haspopup="menu"
+      aria-label="Scene menu"
+      title="Scene menu"
       :aria-expanded="open"
       data-scene-menu
       @click="open ? close() : show()"
     >
-      Scene ▾
+      <span class="icon" :style="MENU_ICON" aria-hidden="true"></span>
     </button>
     <div v-if="open" class="menu" role="menu" @click="close()">
+      <button type="button" role="menuitem" data-new-scene @click="createScene">New scene</button>
       <button type="button" role="menuitem" @click="ui.renamingSceneId = state.activeSceneId">
         Rename scene
       </button>
@@ -54,6 +57,7 @@
 
 .trigger {
   height: var(--touch);
+  width: var(--touch);
 }
 
 .menu {
@@ -104,10 +108,19 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
 
-import { state, deleteScene, exportScene, importScene } from "../core/store.js";
+import { state, addScene, deleteScene, exportScene, importScene } from "../core/store.js";
 import { sceneFileName, parseSceneFile } from "../core/scene-file.js";
 import { notify, ui } from "../ui.js";
 import ShareDialog from "./ShareDialog.vue";
+
+import menuIcon from "../../assets/icons/menu.svg";
+
+const MENU_ICON = { "--icon": `url("${menuIcon}")` };
+
+function createScene() {
+  const scene = addScene();
+  ui.renamingSceneId = scene.id;
+}
 
 const open = ref(false);
 const root = useTemplateRef("root");

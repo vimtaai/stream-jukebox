@@ -1,11 +1,11 @@
 <template>
   <header class="top-bar">
     <strong class="brand">Jukebox</strong>
-    <SceneTabs class="scenes" />
     <div class="actions">
+      <ScenePicker />
       <button
         type="button"
-        :class="{ 'edit-toggle': true, selected: editing }"
+        :class="{ 'icon-button': true, 'edit-toggle': true, selected: editing }"
         :aria-pressed="editing"
         aria-label="Edit"
         :title="editing ? 'Done editing' : 'Edit sounds'"
@@ -17,12 +17,13 @@
       <SceneMenu />
       <button
         type="button"
-        class="text fade-all"
+        class="icon-button fade-all"
         title="Fade out everything (Esc)"
+        aria-label="Fade all"
         data-fade-all
         @click="mixer.stopAll()"
       >
-        Fade all <kbd>Esc</kbd>
+        <span class="icon" :style="STOP_ICON" aria-hidden="true"></span>
       </button>
     </div>
   </header>
@@ -43,13 +44,9 @@
   font-size: 1.15rem;
 }
 
-.scenes {
-  flex: 1 1 16rem;
-  min-width: 0;
-}
-
 .actions {
   align-items: center;
+  margin-left: auto;
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-md);
@@ -59,26 +56,12 @@ button {
   height: var(--touch);
 }
 
-kbd {
-  background: #0003;
-  border-radius: var(--radius-sm);
-  font: 600 0.7rem inherit;
-  font-family: inherit;
-  margin-left: var(--spacing-sm);
-  padding: 2px 6px;
+.icon-button {
+  height: var(--touch);
+  width: var(--touch);
 }
 
 .edit-toggle {
-  height: var(--touch);
-  width: var(--touch);
-
-  .icon {
-    background: currentColor;
-    height: 1.25rem;
-    mask: var(--icon) center / contain no-repeat;
-    width: 1.25rem;
-  }
-
   &.selected {
     background: var(--color-text);
     border-color: var(--color-text);
@@ -115,11 +98,13 @@ import { computed } from "vue";
 
 import { mixer, setMode, state } from "../core/store.js";
 import SceneMenu from "./SceneMenu.vue";
-import SceneTabs from "./SceneTabs.vue";
+import ScenePicker from "./ScenePicker.vue";
 
 import editIcon from "../../assets/icons/edit.svg";
+import stopIcon from "../../assets/icons/stop.svg";
 
 const editing = computed(() => state.settings.mode === "edit");
 // A mask, so the icon follows the button's text color.
 const EDIT_ICON = { "--icon": `url("${editIcon}")` };
+const STOP_ICON = { "--icon": `url("${stopIcon}")` };
 </script>
