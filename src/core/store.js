@@ -143,16 +143,6 @@ export async function addSoundFromLink(input, overrides = {}) {
   });
 }
 
-/** Adds a copy of a sound right after it. */
-export function duplicateSound(soundId) {
-  const index = state.sounds.findIndex((s) => s.id === soundId);
-  if (index < 0) return null;
-  const copy = JSON.parse(JSON.stringify(state.sounds[index]));
-  Object.assign(copy, { id: newId(), title: `${copy.title} (copy)` });
-  state.sounds.splice(index + 1, 0, copy);
-  return copy;
-}
-
 export function updateSound(soundId, changes) {
   const sound = findSound(soundId);
   if (sound) Object.assign(sound, changes);

@@ -1,12 +1,12 @@
 <template>
   <section ref="panel" class="edit-panel" aria-label="Edit sounds" data-edit-panel>
-    <SoundEditor v-if="selected" :key="selected.id" :sound="selected" />
-    <p v-else class="hint">
-      Click a sound to edit its name, loop and trim. Drag sounds to reorder them or move them to the
-      other channel; drop one on the player bar to delete it.
-    </p>
+    <SoundEditor v-if="selected" :key="selected.id" class="card" :sound="selected" />
 
-    <form class="add-bar" @submit.prevent="addFromInput">
+    <form
+      class="card add-bar"
+      title="Click a sound to edit it. Drag sounds to reorder them or move them to the other channel; drop one on the player bar to delete it."
+      @submit.prevent="addFromInput"
+    >
       <input
         v-model="link"
         type="url"
@@ -24,19 +24,29 @@
 </template>
 
 <style scoped>
+/* Floating cards over the bottom of the layout, like the players. */
 .edit-panel {
-  background: var(--color-panel);
-  border-top: 1px solid var(--color-background-control);
-  box-shadow: 0 -12px 32px #0006;
+  bottom: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--spacing-lg);
-  padding: var(--spacing-lg) var(--spacing-2xl);
+  gap: var(--spacing-md);
+  left: 50%;
+  max-width: calc(100% - 2 * var(--spacing-lg));
   padding-bottom: calc(var(--spacing-lg) + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+  position: fixed;
+  transform: translateX(-50%);
+  width: 1100px;
+  z-index: 20;
 }
 
-.hint {
-  color: var(--color-text-light);
+.card {
+  background: var(--color-panel);
+  border: 1px solid var(--color-background-control);
+  border-radius: var(--radius-xl);
+  box-shadow: 0 12px 32px #0008;
+  padding: var(--spacing-md) var(--spacing-lg);
+  pointer-events: auto;
 }
 
 .add-bar {
@@ -53,12 +63,6 @@
 
   button {
     height: var(--touch);
-  }
-}
-
-@media (max-width: 640px) {
-  .edit-panel {
-    padding-inline: var(--spacing-lg);
   }
 }
 </style>

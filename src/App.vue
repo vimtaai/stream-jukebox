@@ -25,9 +25,11 @@
   min-height: 0;
   overflow-y: auto;
 
-  /* Room to scroll the last pads out from under the floating players. */
+  /* Room to scroll the last pads out from under the floating panels and players. */
+  padding-bottom: var(--edit-panel-height, 0px);
+
   .playing & {
-    padding-bottom: 232px;
+    padding-bottom: calc(var(--edit-panel-height, 0px) + 232px);
   }
 }
 </style>
