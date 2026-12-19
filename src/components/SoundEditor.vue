@@ -59,11 +59,14 @@
     >
       {{ isActive ? "Stop" : "Play" }}
     </button>
-    <a :href="watchUrl(sound)" target="_blank" rel="noopener" class="youtube">YouTube</a>
-    <span class="spacer"></span>
-    <button type="button" class="text danger" data-editor-delete @click="remove">Delete</button>
-    <button type="button" class="muted close" aria-label="Close" @click="selectSound(null)">
-      <img :src="closeIcon" alt="" />
+    <button
+      type="button"
+      class="text"
+      title="Open on YouTube in a new tab"
+      data-sound-youtube
+      @click="openYouTube"
+    >
+      YouTube ↗
     </button>
   </section>
 </template>
@@ -126,29 +129,6 @@ button {
   }
 }
 
-.youtube {
-  color: #a5b4fc;
-}
-
-.spacer {
-  flex: 1;
-}
-
-.close {
-  height: var(--touch);
-  width: var(--touch);
-}
-
-.danger {
-  border-color: #9f1239;
-  color: #fda4af;
-
-  &:hover {
-    background: var(--color-negative-strong);
-    color: var(--color-text);
-  }
-}
-
 .time input {
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -177,12 +157,10 @@ button {
 <script setup>
 import { computed, watch } from "vue";
 
-import { deleteSound, mixer, updateSound } from "../core/store.js";
+import { mixer, updateSound } from "../core/store.js";
 import { formatTime, parseTime } from "../core/time.js";
-import { notify, selectSound } from "../ui.js";
+import { notify } from "../ui.js";
 import { thumbnailUrl, useClock, watchUrl } from "../sound-view.js";
-
-import closeIcon from "../../assets/icons/close.svg";
 
 const props = defineProps({ sound: { type: Object, required: true } });
 
@@ -202,6 +180,10 @@ watch(
     }
   },
 );
+
+function openYouTube() {
+  window.open(watchUrl(props.sound), "_blank", "noopener");
+}
 
 function rename(event) {
   const title = event.target.value.trim() || "Untitled";
@@ -242,11 +224,5 @@ function typeTime(key, event) {
   else if (key === "start") setStart(value);
   else setEnd(value);
   event.target.value = formatTime(props.sound.source[key]);
-}
-
-function remove() {
-  const entry = deleteSound(props.sound.id);
-  selectSound(null);
-  if (entry) notify(entry.label, { undoId: entry.id });
 }
 </script>
