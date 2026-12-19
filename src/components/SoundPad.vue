@@ -14,16 +14,28 @@
     @dragend="draggedPad = null"
     @contextmenu.prevent="toggleEditor"
     @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
     @pointerup="onPointerUp"
-    @pointercancel="swipe = null"
+    @pointercancel="endSwipe"
   >
+    <!-- Revealed behind the pad as it is swiped to the left. -->
+    <span
+      v-if="offset < 0"
+      class="swipe-hint"
+      :style="{ opacity: Math.min(1, -offset / SWIPE_DISTANCE) }"
+      aria-hidden="true"
+    >
+      <span class="icon" :style="isSelected ? CLOSE_ICON : EDIT_ICON"></span>
+      {{ isSelected ? "Close" : "Edit" }}
+    </span>
     <!-- Playback progress runs clockwise around the whole border. -->
     <svg v-if="view.kind !== 'idle' && view.kind !== 'error'" class="progress" aria-hidden="true">
       <rect pathLength="100" :stroke-dasharray="`${view.progress * 100} 100`" />
     </svg>
     <button
       type="button"
-      class="main"
+      :class="{ main: true, swiping: swipe?.locked }"
+      :style="offset ? { transform: `translateX(${offset}px)` } : null"
       :aria-pressed="isActive"
       :aria-label="`${isActive ? 'Stop' : 'Play'} ${sound.title}`"
       data-sound-toggle
@@ -70,6 +82,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  /* Clips the content sliding out during a swipe, but not the border progress. */
+  overflow: clip;
+  overflow-clip-margin: 6px;
   position: relative;
   transition:
     border-color var(--transition-fast),
@@ -238,6 +253,31 @@
   }
 }
 
+/* The pad content slides with the finger and springs back when let go. */
+.main {
+  position: relative;
+  transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
+  z-index: 1;
+
+  &.swiping {
+    transition: none;
+  }
+}
+
+.swipe-hint {
+  align-items: center;
+  bottom: 0;
+  color: var(--channel);
+  display: flex;
+  font-weight: 700;
+  gap: var(--spacing-sm);
+  padding-right: var(--spacing-xl);
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
 .state-icon {
   background: var(--color-playing);
   flex-shrink: 0;
@@ -288,6 +328,8 @@ import { selectSound, ui } from "../ui.js";
 import repeatIcon from "../../assets/icons/repeat.svg";
 import fadeInIcon from "../../assets/icons/fade-in.svg";
 import fadeOutIcon from "../../assets/icons/fade-out.svg";
+import editIcon from "../../assets/icons/edit.svg";
+import closeIcon from "../../assets/icons/close.svg";
 import { padState, useClock } from "../sound-view.js";
 import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 
@@ -295,6 +337,8 @@ import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
 const FADE_IN_ICON = { "--icon": `url("${fadeInIcon}")` };
 const FADE_OUT_ICON = { "--icon": `url("${fadeOutIcon}")` };
+const EDIT_ICON = { "--icon": `url("${editIcon}")` };
+const CLOSE_ICON = { "--icon": `url("${closeIcon}")` };
 
 /** How far a finger must travel right-to-left to count as a swipe. */
 const SWIPE_DISTANCE = 60;
@@ -312,25 +356,48 @@ function toggleEditor() {
   selectSound(isSelected.value ? null : props.sound.id);
 }
 
-// A swipe from the right edge towards the left opens the editor.
+// A swipe from the right towards the left toggles the editor. The pad
+// follows the finger, reveals the action behind it and springs back.
 const swipe = ref(null);
+const offset = ref(0);
 let swiped = false;
 
 function onPointerDown(event) {
   swiped = false;
-  swipe.value = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
+  swipe.value =
+    event.pointerType === "mouse"
+      ? null
+      : { x: event.clientX, y: event.clientY, id: event.pointerId, locked: false };
+}
+
+function onPointerMove(event) {
+  const start = swipe.value;
+  if (!start || event.pointerId !== start.id) return;
+  const dx = event.clientX - start.x;
+  const dy = event.clientY - start.y;
+  if (!start.locked) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return endSwipe();
+    if (dx > -10 || Math.abs(dx) < Math.abs(dy)) return;
+    start.locked = true;
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  }
+  // Follows the finger, with resistance past the trigger distance.
+  const pull = Math.min(0, dx);
+  offset.value = pull < -SWIPE_DISTANCE ? -SWIPE_DISTANCE + (pull + SWIPE_DISTANCE) / 3 : pull;
 }
 
 function onPointerUp(event) {
   const start = swipe.value;
-  swipe.value = null;
-  if (!start) return;
-  const dx = event.clientX - start.x;
-  const dy = event.clientY - start.y;
-  if (dx < -SWIPE_DISTANCE && Math.abs(dy) < Math.abs(dx) / 2) {
+  if (start && event.pointerId === start.id && start.locked) {
     swiped = true;
-    selectSound(props.sound.id);
+    if (offset.value <= -SWIPE_DISTANCE) toggleEditor();
   }
+  endSwipe();
+}
+
+function endSwipe() {
+  swipe.value = null;
+  offset.value = 0;
 }
 
 /** Plays or stops the sound (not after a swipe). */

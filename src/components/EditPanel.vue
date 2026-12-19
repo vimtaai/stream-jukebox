@@ -54,11 +54,12 @@ const selected = computed(() => {
 // Lift the floating players above the panel while it is open.
 const panel = ref(null);
 let observer = null;
-// Pressing anywhere outside the editor closes it (a right-click on a pad
-// opens another sound instead, so it is left to the pad).
+// Pressing anywhere outside the editor closes it. Right-clicks and the open
+// sound's own pad are left to the pad, which toggles the editor itself.
 function onOutside(event) {
   if (!ui.selectedSoundId || event.button === 2) return;
   if (panel.value?.contains(event.target)) return;
+  if (event.target.closest?.(`[data-sound-id="${ui.selectedSoundId}"]`)) return;
   selectSound(null);
 }
 
