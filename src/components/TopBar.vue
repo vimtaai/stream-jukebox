@@ -101,7 +101,7 @@ import { addFromClipboard } from "../add-links.js";
 import SceneMenu from "./SceneMenu.vue";
 import ScenePicker from "./ScenePicker.vue";
 
-import stopIcon from "../../assets/icons/stop.svg";
+import stopIcon from "../../assets/icons/hand-stop.svg";
 import plusIcon from "../../assets/icons/plus.svg";
 
 const STOP_ICON = { "--icon": `url("${stopIcon}")` };

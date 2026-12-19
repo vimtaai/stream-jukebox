@@ -1,6 +1,6 @@
 <template>
   <section
-    :class="{ column: true, [channel]: true, dropping }"
+    :class="{ column: true, [channel]: true, dropping, muted: settings.muted }"
     :aria-label="`${label} channel`"
     :data-channel="channel"
     @dragover="onDragOver"
@@ -8,42 +8,44 @@
     @drop.prevent="onDrop"
   >
     <header class="header">
-      <div class="title-row">
-        <span class="dot" aria-hidden="true"></span>
-        <h2 class="name">{{ label }}</h2>
-        <span class="spacer"></span>
-        <button
-          type="button"
-          :class="{ text: true, small: true, on: settings.muted }"
-          :aria-pressed="settings.muted"
-          :title="settings.muted ? `Unmute ${label}` : `Mute ${label}`"
-          data-channel-mute
-          @click="settings.muted = !settings.muted"
-        >
-          {{ settings.muted ? "Muted" : "Mute" }}
-        </button>
-        <button
-          type="button"
-          class="text small"
-          :title="`Fade out everything on ${label}`"
-          :disabled="!anyPlaying"
-          data-channel-stop
-          @click="mixer.stopChannel(channel)"
-        >
-          Stop
-        </button>
-      </div>
-      <label class="fader">
-        <span class="fader-label">Volume</span>
-        <input
-          v-model.number="settings.volume"
-          type="range"
-          min="0"
-          max="100"
-          :aria-label="`${label} volume`"
-        />
-        <span class="value">{{ settings.volume }}</span>
-      </label>
+      <span class="dot" aria-hidden="true"></span>
+      <h2 class="name">{{ label }}</h2>
+      <input
+        v-model.number="settings.volume"
+        type="range"
+        class="fader"
+        min="0"
+        max="100"
+        :style="{ '--fill': `${settings.volume}%` }"
+        :aria-label="`${label} volume`"
+        :title="`${label} volume: ${settings.volume}`"
+      />
+      <button
+        type="button"
+        :class="{ 'icon-button': true, on: settings.muted }"
+        :aria-pressed="settings.muted"
+        :aria-label="settings.muted ? `Unmute ${label}` : `Mute ${label}`"
+        :title="settings.muted ? `Unmute ${label}` : `Mute ${label}`"
+        data-channel-mute
+        @click="settings.muted = !settings.muted"
+      >
+        <span
+          class="icon"
+          :style="settings.muted ? MUTED_ICON : VOLUME_ICON"
+          aria-hidden="true"
+        ></span>
+      </button>
+      <button
+        type="button"
+        class="icon-button"
+        :aria-label="`Stop ${label}`"
+        :title="`Fade out everything on ${label}`"
+        :disabled="!anyPlaying"
+        data-channel-stop
+        @click="mixer.stopChannel(channel)"
+      >
+        <span class="icon" :style="STOP_ICON" aria-hidden="true"></span>
+      </button>
     </header>
 
     <div class="pads">
@@ -85,43 +87,36 @@
 
 /* Stays at the top of the scrolling content while the pads scroll under it. */
 .header {
+  align-items: center;
   background: var(--color-panel);
   border-bottom: 1px solid var(--color-background-control);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  display: flex;
+  gap: var(--spacing-md);
+  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-md) var(--spacing-xl);
   position: sticky;
   top: 0;
   z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spacing-md);
-  padding: var(--spacing-lg) var(--spacing-xl);
-}
-
-.title-row {
-  align-items: center;
-  display: flex;
-  gap: var(--spacing-md);
 }
 
 .dot {
   background: var(--channel);
   border-radius: 50%;
+  flex-shrink: 0;
   height: 10px;
   width: 10px;
 }
 
 .name {
   font-size: 1.1rem;
+  margin-right: var(--spacing-md);
 }
 
-.spacer {
-  flex: 1;
-}
-
-.small {
+.icon-button {
   border-width: 1px;
-  font-size: 0.85rem;
-  height: 2.25rem;
+  flex-shrink: 0;
+  height: 2.5rem;
+  width: 2.5rem;
 
   &.on {
     background: var(--color-negative-strong);
@@ -129,28 +124,46 @@
   }
 }
 
+/* A thick volume bar, filled up to the value in the channel color. */
 .fader {
-  align-items: center;
-  display: flex;
-  gap: var(--spacing-lg);
+  appearance: none;
+  background: linear-gradient(
+    to right,
+    var(--channel) var(--fill),
+    var(--color-background-control-strong) var(--fill)
+  );
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  flex: 1;
+  height: 12px;
+  min-width: 4rem;
+  outline: none;
+  padding: 0;
 
-  .fader-label {
-    color: var(--color-text-light);
+  &::-webkit-slider-thumb {
+    appearance: none;
+    background: var(--color-text);
+    border: 3px solid var(--channel);
+    border-radius: 50%;
+    height: 24px;
+    width: 24px;
   }
 
-  input {
-    accent-color: var(--channel);
-    border: none;
-    flex: 1;
-    height: var(--touch);
-    outline: none;
-    padding: 0;
+  &::-moz-range-thumb {
+    background: var(--color-text);
+    border: 3px solid var(--channel);
+    border-radius: 50%;
+    height: 18px;
+    width: 18px;
   }
 
-  .value {
-    font-variant-numeric: tabular-nums;
-    text-align: right;
-    width: 2rem;
+  &:focus-visible::-webkit-slider-thumb {
+    outline: 3px solid var(--color-accent-strong);
+  }
+
+  .muted & {
+    opacity: 0.4;
   }
 }
 
@@ -170,7 +183,7 @@
 @media (max-width: 640px) {
   .header {
     gap: var(--spacing-sm);
-    padding: var(--spacing-md) var(--spacing-lg);
+    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-sm) var(--spacing-lg);
   }
 
   .pads {
@@ -188,6 +201,14 @@ import { CHANNEL_DEFAULTS } from "../core/model.js";
 import { linksFrom, notify } from "../ui.js";
 import { PAD_TYPE, draggedPad, isPadDrag } from "../pad-drag.js";
 import SoundPad from "./SoundPad.vue";
+
+import volumeIcon from "../../assets/icons/volume.svg";
+import mutedIcon from "../../assets/icons/volume-off.svg";
+import stopIcon from "../../assets/icons/player-stop.svg";
+
+const VOLUME_ICON = { "--icon": `url("${volumeIcon}")` };
+const MUTED_ICON = { "--icon": `url("${mutedIcon}")` };
+const STOP_ICON = { "--icon": `url("${stopIcon}")` };
 
 const props = defineProps({
   channel: { type: String, required: true },
