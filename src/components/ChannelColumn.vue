@@ -11,16 +11,23 @@
     <header class="header">
       <span class="dot" aria-hidden="true"></span>
       <h2 class="name">{{ label }}</h2>
-      <input
-        v-model.number="settings.volume"
-        type="range"
-        class="fader"
-        min="0"
-        max="100"
-        :style="{ '--fill': `${settings.volume}%` }"
-        :aria-label="`${label} volume`"
-        :title="`${label} volume: ${settings.volume}`"
-      />
+      <span
+        class="fader-wrap"
+        :style="{ '--fill': `${settings.volume}%`, '--level': settings.volume }"
+      >
+        <input
+          v-model.number="settings.volume"
+          type="range"
+          class="fader"
+          min="0"
+          max="100"
+          :aria-label="`${label} volume`"
+          :title="`${label} volume: ${settings.volume}`"
+          @pointerdown="startAdjusting"
+          @blur="adjusting = false"
+        />
+        <span v-if="adjusting" class="fader-value" aria-hidden="true">{{ settings.volume }}%</span>
+      </span>
       <button
         type="button"
         :class="{ 'icon-button': true, on: settings.muted }"
@@ -153,6 +160,33 @@
   }
 }
 
+.fader-wrap {
+  display: flex;
+  flex: 1;
+  min-width: 4rem;
+  position: relative;
+}
+
+/* Floats under the thumb while the fader is dragged. */
+.fader-value {
+  background: var(--channel);
+  border-radius: var(--radius-md);
+  box-shadow: 0 6px 16px #0008;
+  color: var(--color-background);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  /* Follows the thumb: 24px wide, so its center moves 24px less than the bar. */
+  left: calc(12px + (100% - 24px) * var(--level) / 100);
+  padding: 2px 8px;
+  pointer-events: none;
+  position: absolute;
+  top: calc(100% + 14px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 3;
+}
+
 /* A thick volume bar, filled up to the value in the channel color. */
 .fader {
   appearance: none;
@@ -166,7 +200,7 @@
   cursor: pointer;
   flex: 1;
   height: 12px;
-  min-width: 4rem;
+  min-width: 0;
   outline: none;
   padding: 0;
 
@@ -265,6 +299,19 @@ onMounted(() => {
   checkStuck();
 });
 onBeforeUnmount(() => scroller?.removeEventListener("scroll", checkStuck));
+
+/** True while the volume fader is being dragged (shows the floating value). */
+const adjusting = ref(false);
+function startAdjusting() {
+  adjusting.value = true;
+  const stop = () => {
+    adjusting.value = false;
+    window.removeEventListener("pointerup", stop);
+    window.removeEventListener("pointercancel", stop);
+  };
+  window.addEventListener("pointerup", stop);
+  window.addEventListener("pointercancel", stop);
+}
 
 const dropping = ref(false);
 /** Pad a dragged pad will land next to: { id, side: "before" | "after" }. */
