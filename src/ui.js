@@ -38,11 +38,6 @@ export function selectSound(soundId) {
   ui.selectedSoundId = soundId;
 }
 
-/** Focuses the "paste a link" field. */
-export function focusAddField() {
-  document.querySelector("[data-add-field]")?.focus();
-}
-
 /** Reads links out of a drag-and-drop or paste. */
 export function linksFrom(dataTransfer) {
   const text = dataTransfer?.getData("text/uri-list") || dataTransfer?.getData("text/plain") || "";

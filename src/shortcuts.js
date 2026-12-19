@@ -1,8 +1,9 @@
-import { nextTick, onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted } from "vue";
 
-import { activeSounds, mixer, setMode, state, stepScene, undo } from "./core/store.js";
+import { activeSounds, mixer, stepScene, undo } from "./core/store.js";
 import { resolveHotkeys } from "./core/edit.js";
-import { focusAddField, notify, ui } from "./ui.js";
+import { addFromClipboard, addLinks, hasKnownLink } from "./add-links.js";
+import { linksFrom, notify, ui } from "./ui.js";
 
 /** Shown in the shortcuts dialog. */
 export const SHORTCUTS = [
@@ -11,7 +12,7 @@ export const SHORTCUTS = [
   { keys: ["Esc"], action: "Fade out everything" },
   { keys: ["["], action: "Previous scene" },
   { keys: ["]"], action: "Next scene" },
-  { keys: ["/"], action: "Paste a new link (opens Edit mode)" },
+  { keys: ["Ctrl", "V"], action: "Add a copied YouTube link (/ does too)" },
   { keys: ["Ctrl", "Z"], action: "Undo a delete" },
   { keys: ["?"], action: "Show this list" },
 ];
@@ -51,8 +52,7 @@ function handleKeydown(event) {
   } else if (key === "]") {
     stepScene(1);
   } else if (key === "/") {
-    if (state.settings.mode !== "edit") setMode("edit");
-    nextTick(focusAddField);
+    addFromClipboard();
   } else if (key === "?") {
     ui.shortcutsOpen = true;
   } else {
@@ -63,8 +63,28 @@ function handleKeydown(event) {
   event.preventDefault();
 }
 
-/** Installs the global keyboard shortcuts while the calling component lives. */
+/**
+ * Pasting a YouTube link anywhere outside a text field adds it.
+ * @param {ClipboardEvent} event
+ */
+function handlePaste(event) {
+  const target = event.target;
+  if (isTyping(target) && !(target instanceof HTMLSelectElement)) return;
+  if (document.querySelector("dialog[open]")) return;
+  const links = linksFrom(event.clipboardData);
+  if (!hasKnownLink(links)) return;
+  event.preventDefault();
+  addLinks(links);
+}
+
+/** Installs the global keyboard shortcuts and paste handler while the calling component lives. */
 export function useShortcuts() {
-  onMounted(() => window.addEventListener("keydown", handleKeydown));
-  onBeforeUnmount(() => window.removeEventListener("keydown", handleKeydown));
+  onMounted(() => {
+    window.addEventListener("keydown", handleKeydown);
+    window.addEventListener("paste", handlePaste);
+  });
+  onBeforeUnmount(() => {
+    window.removeEventListener("keydown", handleKeydown);
+    window.removeEventListener("paste", handlePaste);
+  });
 }

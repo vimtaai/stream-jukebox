@@ -5,6 +5,16 @@
       <ScenePicker class="picker" />
       <button
         type="button"
+        class="icon-button"
+        title="Add the YouTube link you copied (or paste one anywhere)"
+        aria-label="Add a YouTube link"
+        data-add-link
+        @click="addFromClipboard"
+      >
+        <span class="icon" :style="PLUS_ICON" aria-hidden="true"></span>
+      </button>
+      <button
+        type="button"
         :class="{ 'icon-button': true, 'edit-toggle': true, selected: editing }"
         :aria-pressed="editing"
         aria-label="Edit"
@@ -108,14 +118,17 @@ button {
 import { computed } from "vue";
 
 import { mixer, setMode, state } from "../core/store.js";
+import { addFromClipboard } from "../add-links.js";
 import SceneMenu from "./SceneMenu.vue";
 import ScenePicker from "./ScenePicker.vue";
 
 import editIcon from "../../assets/icons/edit.svg";
 import stopIcon from "../../assets/icons/stop.svg";
+import plusIcon from "../../assets/icons/plus.svg";
 
 const editing = computed(() => state.settings.mode === "edit");
 // A mask, so the icon follows the button's text color.
 const EDIT_ICON = { "--icon": `url("${editIcon}")` };
 const STOP_ICON = { "--icon": `url("${stopIcon}")` };
+const PLUS_ICON = { "--icon": `url("${plusIcon}")` };
 </script>

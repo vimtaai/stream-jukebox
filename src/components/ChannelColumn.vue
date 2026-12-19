@@ -54,9 +54,7 @@
         :hotkey="keys.get(sound.id) ?? ''"
         :drop-side="dropAt?.id === sound.id ? dropAt.side : ''"
       />
-      <p v-if="sounds.length === 0" class="empty">
-        Drop a YouTube link here, or paste one in Edit mode.
-      </p>
+      <p v-if="sounds.length === 0" class="empty">Paste or drop a YouTube link to add it.</p>
     </div>
   </section>
 </template>
