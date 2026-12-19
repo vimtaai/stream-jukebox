@@ -55,7 +55,7 @@ export function padState(voice, position, sound) {
   if (voice.status === "stopping") {
     return { kind: "fading-out", label: "Stopping", icon: "fade-out", progress, detail: "" };
   }
-  return { kind: "playing", label: "Playing", progress, detail: "" };
+  return { kind: "playing", label: "Playing", icon: "playing", progress, detail: "" };
 }
 
 const clock = ref(Date.now());

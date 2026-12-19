@@ -1,6 +1,7 @@
 <template>
   <section
-    :class="{ column: true, [channel]: true, dropping, muted: settings.muted }"
+    ref="column"
+    :class="{ column: true, [channel]: true, dropping, muted: settings.muted, stuck }"
     :aria-label="`${label} channel`"
     :data-channel="channel"
     @dragover="onDragOver"
@@ -86,17 +87,45 @@
 }
 
 /* Stays at the top of the scrolling content while the pads scroll under it. */
+/* It draws the column's top border and rounded corners itself (::after), so
+   they stay while stuck; the page color behind (::before) fills the corners
+   over the pads scrolling underneath. */
 .header {
   align-items: center;
-  background: var(--color-panel);
-  border-bottom: 1px solid var(--color-background-control);
-  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   display: flex;
   gap: var(--spacing-md);
-  padding: var(--spacing-md) var(--spacing-lg) var(--spacing-md) var(--spacing-xl);
+  /* As tall as the top bar. */
+  height: calc(var(--touch) + 2 * var(--spacing-lg));
+  margin: -1px -1px 0;
+  padding: 0 var(--spacing-lg) 0 var(--spacing-xl);
   position: sticky;
   top: 0;
   z-index: 2;
+
+  &::before,
+  &::after {
+    content: "";
+    inset: 0;
+    position: absolute;
+    z-index: -1;
+  }
+
+  /* Only while stuck: otherwise the page's own gradient shows in the corners. */
+  .stuck &::before {
+    background: var(--color-background);
+  }
+
+  &::after {
+    background: var(--color-panel);
+    border: 1px solid var(--color-background-control);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .dropping &::after {
+    border-color: var(--channel);
+    border-style: dashed;
+    border-bottom-style: solid;
+  }
 }
 
 .dot {
@@ -115,8 +144,8 @@
 .icon-button {
   border-width: 1px;
   flex-shrink: 0;
-  height: 2.5rem;
-  width: 2.5rem;
+  height: var(--touch);
+  width: var(--touch);
 
   &.on {
     background: var(--color-negative-strong);
@@ -183,7 +212,7 @@
 @media (max-width: 640px) {
   .header {
     gap: var(--spacing-sm);
-    padding: var(--spacing-sm) var(--spacing-md) var(--spacing-sm) var(--spacing-lg);
+    padding: 0 var(--spacing-md) 0 var(--spacing-lg);
   }
 
   .pads {
@@ -194,7 +223,7 @@
 </style>
 
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 
 import { addSoundFromLink, mixer, placeSound, state } from "../core/store.js";
 import { CHANNEL_DEFAULTS } from "../core/model.js";
@@ -221,6 +250,21 @@ const settings = computed(() => state.channels[props.channel]);
 const anyPlaying = computed(() =>
   props.sounds.some((s) => ["loading", "playing"].includes(mixer.voices[s.id]?.status)),
 );
+
+// Whether the header is stuck to the top, with pads scrolling under it.
+const column = useTemplateRef("column");
+const stuck = ref(false);
+let scroller = null;
+function checkStuck() {
+  if (!scroller || !column.value) return;
+  stuck.value = column.value.getBoundingClientRect().top < scroller.getBoundingClientRect().top;
+}
+onMounted(() => {
+  scroller = column.value?.closest(".content");
+  scroller?.addEventListener("scroll", checkStuck, { passive: true });
+  checkStuck();
+});
+onBeforeUnmount(() => scroller?.removeEventListener("scroll", checkStuck));
 
 const dropping = ref(false);
 /** Pad a dragged pad will land next to: { id, side: "before" | "after" }. */

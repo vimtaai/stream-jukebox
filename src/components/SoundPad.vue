@@ -57,7 +57,7 @@
         <span
           v-if="view.icon"
           :class="['state-icon', view.icon]"
-          :style="view.icon === 'fade-in' ? FADE_IN_ICON : FADE_OUT_ICON"
+          :style="STATE_ICONS[view.icon]"
           :title="view.label"
           role="img"
           :aria-label="view.label"
@@ -328,6 +328,7 @@ import { selectSound, ui } from "../ui.js";
 import repeatIcon from "../../assets/icons/repeat.svg";
 import fadeInIcon from "../../assets/icons/fade-in.svg";
 import fadeOutIcon from "../../assets/icons/fade-out.svg";
+import playIcon from "../../assets/icons/player-play.svg";
 import editIcon from "../../assets/icons/edit.svg";
 import closeIcon from "../../assets/icons/close.svg";
 import { padState, useClock } from "../sound-view.js";
@@ -335,8 +336,11 @@ import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 
 // Masks, so the icons take the pad's state color.
 const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
-const FADE_IN_ICON = { "--icon": `url("${fadeInIcon}")` };
-const FADE_OUT_ICON = { "--icon": `url("${fadeOutIcon}")` };
+const STATE_ICONS = {
+  playing: { "--icon": `url("${playIcon}")` },
+  "fade-in": { "--icon": `url("${fadeInIcon}")` },
+  "fade-out": { "--icon": `url("${fadeOutIcon}")` },
+};
 const EDIT_ICON = { "--icon": `url("${editIcon}")` };
 const CLOSE_ICON = { "--icon": `url("${closeIcon}")` };
 
