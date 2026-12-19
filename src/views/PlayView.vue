@@ -16,13 +16,13 @@
   display: grid;
   gap: var(--spacing-xl);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  padding: var(--spacing-xl) var(--spacing-2xl);
+  padding: 0 var(--spacing-2xl) var(--spacing-xl);
 }
 
 @media (max-width: 640px) {
   .play-view {
     gap: var(--spacing-lg);
-    padding: var(--spacing-lg) var(--spacing-md);
+    padding: 0 var(--spacing-md) var(--spacing-lg);
   }
 }
 </style>

@@ -36,21 +36,3 @@ export async function addLinks(links) {
     busy = false;
   }
 }
-
-/**
- * The add button and the / key: reads a link from the clipboard, or asks for
- * one where the browser won't share the clipboard.
- */
-export async function addFromClipboard() {
-  let text = "";
-  try {
-    text = await navigator.clipboard.readText();
-  } catch {
-    // No clipboard access (permission denied or unsupported): ask instead.
-  }
-  let links = splitLinks(text);
-  if (!hasKnownLink(links)) {
-    links = splitLinks(window.prompt("Paste a YouTube link to add it:") ?? "");
-  }
-  await addLinks(links);
-}

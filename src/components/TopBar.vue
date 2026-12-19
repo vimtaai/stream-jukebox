@@ -6,10 +6,10 @@
       <button
         type="button"
         class="icon-button"
-        title="Add the YouTube link you copied (or paste one anywhere)"
+        title="Add a YouTube link (or paste one anywhere)"
         aria-label="Add a YouTube link"
         data-add-link
-        @click="addFromClipboard"
+        @click="ui.addLinkOpen = true"
       >
         <span class="icon" :style="PLUS_ICON" aria-hidden="true"></span>
       </button>
@@ -31,7 +31,6 @@
 <style scoped>
 .top-bar {
   align-items: center;
-  border-bottom: 1px solid var(--color-background-control);
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-lg) var(--spacing-xl);
@@ -97,7 +96,7 @@ button {
 
 <script setup>
 import { mixer } from "../core/store.js";
-import { addFromClipboard } from "../add-links.js";
+import { ui } from "../ui.js";
 import SceneMenu from "./SceneMenu.vue";
 import ScenePicker from "./ScenePicker.vue";
 

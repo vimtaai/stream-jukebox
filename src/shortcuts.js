@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted } from "vue";
 
 import { activeSounds, mixer, stepScene, undo } from "./core/store.js";
 import { resolveHotkeys } from "./core/edit.js";
-import { addFromClipboard, addLinks, hasKnownLink } from "./add-links.js";
+import { addLinks, hasKnownLink } from "./add-links.js";
 import { linksFrom, notify, ui } from "./ui.js";
 
 /** Shown in the shortcuts dialog. */
@@ -12,7 +12,8 @@ export const SHORTCUTS = [
   { keys: ["Esc"], action: "Fade out everything" },
   { keys: ["["], action: "Previous scene" },
   { keys: ["]"], action: "Next scene" },
-  { keys: ["Ctrl", "V"], action: "Add a copied YouTube link (/ does too)" },
+  { keys: ["Ctrl", "V"], action: "Add a copied YouTube link" },
+  { keys: ["/"], action: "Open the add-a-link box" },
   { keys: ["Ctrl", "Z"], action: "Undo a delete" },
   { keys: ["?"], action: "Show this list" },
 ];
@@ -52,7 +53,7 @@ function handleKeydown(event) {
   } else if (key === "]") {
     stepScene(1);
   } else if (key === "/") {
-    addFromClipboard();
+    ui.addLinkOpen = true;
   } else if (key === "?") {
     ui.shortcutsOpen = true;
   } else {

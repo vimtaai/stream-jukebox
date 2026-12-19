@@ -7,6 +7,7 @@
     <EditPanel />
     <PlayerDock />
     <ShortcutsDialog />
+    <AddLinkDialog />
     <AppToast />
   </div>
 </template>
@@ -39,6 +40,7 @@ import { computed, onMounted } from "vue";
 import { state, addSoundFromLink, mixer } from "./core/store.js";
 import { useShortcuts } from "./shortcuts.js";
 
+import AddLinkDialog from "./components/AddLinkDialog.vue";
 import AppToast from "./components/AppToast.vue";
 import EditPanel from "./components/EditPanel.vue";
 import PlayerDock from "./components/PlayerDock.vue";

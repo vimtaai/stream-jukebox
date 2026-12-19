@@ -9,6 +9,7 @@ export const ui = reactive({
   /** @type {null | { id: number, message: string, undoId?: string, tone?: "error" }} */
   toast: null,
   shortcutsOpen: false,
+  addLinkOpen: false,
   /** Scene whose name is being edited in the tabs. @type {string | null} */
   renamingSceneId: null,
 });
