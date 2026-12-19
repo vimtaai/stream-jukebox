@@ -3,15 +3,6 @@
     <strong class="brand">Jukebox</strong>
     <SceneTabs class="scenes" />
     <div class="actions">
-      <button
-        type="button"
-        class="text search"
-        title="Find and play a sound (Ctrl+K)"
-        data-quick-play
-        @click="ui.quickPlayOpen = true"
-      >
-        Search <kbd>Ctrl K</kbd>
-      </button>
       <div class="mode" role="group" aria-label="Mode">
         <button
           v-for="option in MODES"
@@ -79,10 +70,6 @@ kbd {
   padding: 2px 6px;
 }
 
-.search {
-  color: var(--color-text-dim);
-}
-
 .mode {
   background: var(--color-background-control);
   border-radius: var(--radius-lg);
@@ -122,7 +109,6 @@ kbd {
   }
 
   .brand,
-  .search,
   .fade-all kbd {
     display: none;
   }
@@ -131,7 +117,6 @@ kbd {
 
 <script setup>
 import { mixer, setMode, state } from "../core/store.js";
-import { ui } from "../ui.js";
 import SceneMenu from "./SceneMenu.vue";
 import SceneTabs from "./SceneTabs.vue";
 

@@ -6,7 +6,6 @@
     </main>
     <EditPanel v-if="state.settings.mode === 'edit'" />
     <PlayerDock />
-    <QuickPlay />
     <ShortcutsDialog />
     <AppToast />
   </div>
@@ -43,7 +42,6 @@ import { useShortcuts } from "./shortcuts.js";
 import AppToast from "./components/AppToast.vue";
 import EditPanel from "./components/EditPanel.vue";
 import PlayerDock from "./components/PlayerDock.vue";
-import QuickPlay from "./components/QuickPlay.vue";
 import ShortcutsDialog from "./components/ShortcutsDialog.vue";
 import TopBar from "./components/TopBar.vue";
 import PlayView from "./views/PlayView.vue";

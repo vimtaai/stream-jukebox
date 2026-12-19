@@ -9,7 +9,6 @@ export const SHORTCUTS = [
   { keys: ["1", "…", "0"], action: "Play or stop Music sounds, in order" },
   { keys: ["Q", "…", "P", "A", "…", "L"], action: "Play or stop Ambience sounds, in order" },
   { keys: ["Esc"], action: "Fade out everything" },
-  { keys: ["Ctrl", "K"], action: "Find and play any sound" },
   { keys: ["["], action: "Previous scene" },
   { keys: ["]"], action: "Next scene" },
   { keys: ["/"], action: "Paste a new link (opens Edit mode)" },
@@ -34,11 +33,6 @@ function handleKeydown(event) {
   if (document.querySelector("dialog[open]")) return;
 
   const key = event.key;
-  if ((event.ctrlKey || event.metaKey) && !event.altKey && key.toLowerCase() === "k") {
-    ui.quickPlayOpen = true;
-    event.preventDefault();
-    return;
-  }
   if (isTyping(event.target)) return;
 
   if ((event.ctrlKey || event.metaKey) && !event.altKey && key.toLowerCase() === "z") {
