@@ -54,7 +54,16 @@ const selected = computed(() => {
 // Lift the floating players above the panel while it is open.
 const panel = ref(null);
 let observer = null;
+// Pressing anywhere outside the editor closes it (a right-click on a pad
+// opens another sound instead, so it is left to the pad).
+function onOutside(event) {
+  if (!ui.selectedSoundId || event.button === 2) return;
+  if (panel.value?.contains(event.target)) return;
+  selectSound(null);
+}
+
 onMounted(() => {
+  document.addEventListener("pointerdown", onOutside);
   observer = new ResizeObserver(([entry]) => {
     const height = entry.target.getBoundingClientRect().height;
     document.documentElement.style.setProperty("--edit-panel-height", `${height}px`);
@@ -62,6 +71,7 @@ onMounted(() => {
   observer.observe(panel.value);
 });
 onBeforeUnmount(() => {
+  document.removeEventListener("pointerdown", onOutside);
   observer?.disconnect();
   document.documentElement.style.removeProperty("--edit-panel-height");
   selectSound(null);

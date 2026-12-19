@@ -13,17 +13,6 @@
       >
         <span class="icon" :style="PLUS_ICON" aria-hidden="true"></span>
       </button>
-      <button
-        type="button"
-        :class="{ 'icon-button': true, 'edit-toggle': true, selected: editing }"
-        :aria-pressed="editing"
-        aria-label="Edit"
-        :title="editing ? 'Done editing' : 'Edit sounds'"
-        data-edit-toggle
-        @click="setMode(editing ? 'play' : 'edit')"
-      >
-        <span class="icon" :style="EDIT_ICON" aria-hidden="true"></span>
-      </button>
       <SceneMenu />
       <button
         type="button"
@@ -71,14 +60,6 @@ button {
   width: var(--touch);
 }
 
-.edit-toggle {
-  &.selected {
-    background: var(--color-text);
-    border-color: var(--color-text);
-    color: var(--color-background);
-  }
-}
-
 .fade-all {
   background: var(--color-danger);
   border-color: var(--color-danger);
@@ -115,20 +96,14 @@ button {
 </style>
 
 <script setup>
-import { computed } from "vue";
-
-import { mixer, setMode, state } from "../core/store.js";
+import { mixer } from "../core/store.js";
 import { addFromClipboard } from "../add-links.js";
 import SceneMenu from "./SceneMenu.vue";
 import ScenePicker from "./ScenePicker.vue";
 
-import editIcon from "../../assets/icons/edit.svg";
 import stopIcon from "../../assets/icons/stop.svg";
 import plusIcon from "../../assets/icons/plus.svg";
 
-const editing = computed(() => state.settings.mode === "edit");
-// A mask, so the icon follows the button's text color.
-const EDIT_ICON = { "--icon": `url("${editIcon}")` };
 const STOP_ICON = { "--icon": `url("${stopIcon}")` };
 const PLUS_ICON = { "--icon": `url("${plusIcon}")` };
 </script>

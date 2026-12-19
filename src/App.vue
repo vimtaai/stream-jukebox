@@ -1,10 +1,10 @@
 <template>
-  <div :class="['layout', state.settings.mode, { playing: isPlaying }]">
+  <div :class="['layout', { playing: isPlaying }]">
     <TopBar class="top" />
     <main class="content">
       <PlayView />
     </main>
-    <EditPanel v-if="state.settings.mode === 'edit'" />
+    <EditPanel />
     <PlayerDock />
     <ShortcutsDialog />
     <AppToast />

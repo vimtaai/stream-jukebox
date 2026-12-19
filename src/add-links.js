@@ -1,6 +1,6 @@
-import { addSoundFromLink, state } from "./core/store.js";
+import { addSoundFromLink } from "./core/store.js";
 import { parseSource } from "./providers/index.js";
-import { notify, selectSound } from "./ui.js";
+import { notify } from "./ui.js";
 
 let busy = false;
 
@@ -15,8 +15,7 @@ export function hasKnownLink(links) {
 }
 
 /**
- * Adds every understood link to Music in the active scene and opens the last
- * one in the editor (in Edit mode).
+ * Adds every understood link to Music in the active scene.
  * @param {string[]} links
  */
 export async function addLinks(links) {
@@ -32,7 +31,6 @@ export async function addLinks(links) {
       notify("That doesn't look like a YouTube link.", { tone: "error" });
       return;
     }
-    if (state.settings.mode === "edit") selectSound(last.id);
     notify(`Added "${last.title}"`);
   } finally {
     busy = false;

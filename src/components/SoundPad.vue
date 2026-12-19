@@ -3,19 +3,19 @@
     :class="[
       'pad',
       view.kind,
-      { dragging: draggedPad === sound.id, selected: editing && isSelected },
+      { dragging: draggedPad === sound.id, selected: isSelected },
       dropSide && `drop-${dropSide}`,
     ]"
     :data-sound-id="sound.id"
     :data-state="view.kind"
     draggable="true"
-    :title="
-      editing
-        ? 'Click to edit. Drag to reorder or move to another channel, or onto the player bar to delete'
-        : 'Drag to another channel, or onto the player bar to delete'
-    "
+    title="Right-click or swipe left to edit. Drag to reorder or move to the other channel, or onto the player bar to delete"
     @dragstart="onDragStart"
     @dragend="draggedPad = null"
+    @contextmenu.prevent="toggleEditor"
+    @pointerdown="onPointerDown"
+    @pointerup="onPointerUp"
+    @pointercancel="swipe = null"
   >
     <!-- Playback progress runs clockwise around the whole border. -->
     <svg v-if="view.kind !== 'idle' && view.kind !== 'error'" class="progress" aria-hidden="true">
@@ -24,8 +24,8 @@
     <button
       type="button"
       class="main"
-      :aria-pressed="editing ? isSelected : isActive"
-      :aria-label="editing ? `Edit ${sound.title}` : `${isActive ? 'Stop' : 'Play'} ${sound.title}`"
+      :aria-pressed="isActive"
+      :aria-label="`${isActive ? 'Stop' : 'Play'} ${sound.title}`"
       data-sound-toggle
       @click="onClick"
     >
@@ -42,7 +42,15 @@
           role="img"
           aria-label="Loops"
         ></span>
-        <span v-if="view.label" class="label">{{ view.label }}</span>
+        <span
+          v-if="view.icon"
+          :class="['state-icon', view.icon]"
+          :style="view.icon === 'fade-in' ? FADE_IN_ICON : FADE_OUT_ICON"
+          :title="view.label"
+          role="img"
+          :aria-label="view.label"
+        ></span>
+        <span v-else-if="view.label" class="label">{{ view.label }}</span>
       </span>
       <span v-if="view.detail" class="detail">{{ view.detail }}</span>
     </button>
@@ -51,6 +59,8 @@
 
 <style scoped>
 .pad {
+  /* Horizontal swipes are ours (swipe left opens the editor); vertical ones scroll. */
+  touch-action: pan-y;
   /* The pad's own color: its channel, orange while playing, red on error. */
   --pad-color: var(--channel);
   --progress: 0;
@@ -228,6 +238,18 @@
   }
 }
 
+.state-icon {
+  background: var(--color-playing);
+  flex-shrink: 0;
+  height: 18px;
+  mask: var(--icon) center / contain no-repeat;
+  width: 18px;
+
+  &.fade-out {
+    background: var(--color-text-dim);
+  }
+}
+
 .loop {
   background: var(--color-text-dim);
   flex-shrink: 0;
@@ -259,31 +281,65 @@
 </style>
 
 <script setup>
-import { computed } from "vue";
+import { computed, ref } from "vue";
 
-import { mixer, state } from "../core/store.js";
+import { mixer } from "../core/store.js";
 import { selectSound, ui } from "../ui.js";
 import repeatIcon from "../../assets/icons/repeat.svg";
+import fadeInIcon from "../../assets/icons/fade-in.svg";
+import fadeOutIcon from "../../assets/icons/fade-out.svg";
 import { padState, useClock } from "../sound-view.js";
 import { PAD_TYPE, draggedPad } from "../pad-drag.js";
 
-// A mask, so the icon turns orange while playing.
+// Masks, so the icons take the pad's state color.
 const LOOP_ICON = { "--icon": `url("${repeatIcon}")` };
+const FADE_IN_ICON = { "--icon": `url("${fadeInIcon}")` };
+const FADE_OUT_ICON = { "--icon": `url("${fadeOutIcon}")` };
+
+/** How far a finger must travel right-to-left to count as a swipe. */
+const SWIPE_DISTANCE = 60;
 
 const props = defineProps({
   sound: { type: Object, required: true },
   hotkey: { type: String, default: "" },
-  /** "before" or "after" while another pad is dragged over this one. */
+  /** "before", "after", "above" or "below" while another pad is dragged over this one. */
   dropSide: { type: String, default: "" },
 });
 
-const editing = computed(() => state.settings.mode === "edit");
 const isSelected = computed(() => ui.selectedSoundId === props.sound.id);
 
-/** Plays or stops the sound; in Edit mode, opens it in the editor instead. */
+function toggleEditor() {
+  selectSound(isSelected.value ? null : props.sound.id);
+}
+
+// A swipe from the right edge towards the left opens the editor.
+const swipe = ref(null);
+let swiped = false;
+
+function onPointerDown(event) {
+  swiped = false;
+  swipe.value = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
+}
+
+function onPointerUp(event) {
+  const start = swipe.value;
+  swipe.value = null;
+  if (!start) return;
+  const dx = event.clientX - start.x;
+  const dy = event.clientY - start.y;
+  if (dx < -SWIPE_DISTANCE && Math.abs(dy) < Math.abs(dx) / 2) {
+    swiped = true;
+    selectSound(props.sound.id);
+  }
+}
+
+/** Plays or stops the sound (not after a swipe). */
 function onClick() {
-  if (editing.value) selectSound(isSelected.value ? null : props.sound.id);
-  else mixer.toggle(props.sound.id);
+  if (swiped) {
+    swiped = false;
+    return;
+  }
+  mixer.toggle(props.sound.id);
 }
 
 function onDragStart(event) {

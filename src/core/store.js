@@ -93,11 +93,6 @@ export function activeIds() {
   return Object.keys(mixer.voices).filter((id) => mixer.isActive(id));
 }
 
-/** @param {"play" | "edit"} mode */
-export function setMode(mode) {
-  state.settings.mode = mode;
-}
-
 export function findSound(soundId) {
   return state.sounds.find((s) => s.id === soundId);
 }

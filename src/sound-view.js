@@ -47,12 +47,13 @@ export function padState(voice, position, sound) {
     return {
       kind: fadingOut ? "fading-out" : "fading-in",
       label: fadingOut ? "Fading out" : "Fading in",
+      icon: fadingOut ? "fade-out" : "fade-in",
       progress,
       detail: "",
     };
   }
   if (voice.status === "stopping") {
-    return { kind: "fading-out", label: "Stopping", progress, detail: "" };
+    return { kind: "fading-out", label: "Stopping", icon: "fade-out", progress, detail: "" };
   }
   return { kind: "playing", label: "Playing", progress, detail: "" };
 }
