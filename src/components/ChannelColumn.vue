@@ -11,7 +11,6 @@
       <div class="title-row">
         <span class="dot" aria-hidden="true"></span>
         <h2 class="name">{{ label }}</h2>
-        <span class="rule">{{ rule }}</span>
         <span class="spacer"></span>
         <button
           type="button"
@@ -111,11 +110,6 @@
   font-size: 1.1rem;
 }
 
-.rule {
-  color: var(--color-text-light);
-  font-size: 0.85rem;
-}
-
 .spacer {
   flex: 1;
 }
@@ -186,9 +180,6 @@ const props = defineProps({
 });
 
 const label = computed(() => CHANNEL_DEFAULTS[props.channel].label);
-const rule = computed(() =>
-  CHANNEL_DEFAULTS[props.channel].exclusive ? "one at a time, crossfades" : "layers",
-);
 const settings = computed(() => state.channels[props.channel]);
 const anyPlaying = computed(() =>
   props.sounds.some((s) => ["loading", "playing"].includes(mixer.voices[s.id]?.status)),
