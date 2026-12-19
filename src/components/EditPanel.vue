@@ -11,7 +11,7 @@
         v-model="link"
         type="url"
         class="link"
-        placeholder="Paste YouTube links to add them to Music, or drop them on a channel  ( / )"
+        placeholder="Paste YouTube links to add them  ( / )"
         aria-label="YouTube link"
         data-add-field
         :disabled="busy"
@@ -63,6 +63,18 @@
 
   button {
     height: var(--touch);
+  }
+}
+
+@media (max-width: 640px) {
+  .edit-panel {
+    gap: var(--spacing-sm);
+    max-width: calc(100% - 2 * var(--spacing-md));
+    padding-bottom: calc(var(--spacing-md) + env(safe-area-inset-bottom, 0px));
+  }
+
+  .card {
+    padding: var(--spacing-md);
   }
 }
 </style>

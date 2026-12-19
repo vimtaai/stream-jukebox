@@ -241,6 +241,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+@media (max-width: 640px) {
+  .main {
+    min-height: 56px;
+    padding: var(--spacing-md) var(--spacing-lg);
+  }
+}
 </style>
 
 <script setup>

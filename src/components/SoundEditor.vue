@@ -148,8 +148,26 @@ button {
 }
 
 @media (max-width: 640px) {
+  .sound-editor {
+    gap: var(--spacing-sm) var(--spacing-md);
+  }
+
   .thumb {
     display: none;
+  }
+
+  /* Name and Loop on the first line, times and buttons on the second. */
+  .name {
+    flex-basis: calc(100% - 6rem);
+    min-width: 0;
+  }
+
+  .time input {
+    width: 4.25rem;
+  }
+
+  button.text {
+    padding: 0 var(--spacing-lg);
   }
 }
 </style>

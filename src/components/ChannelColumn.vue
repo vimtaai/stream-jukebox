@@ -162,6 +162,18 @@
   padding: var(--spacing-xl);
   text-align: center;
 }
+
+@media (max-width: 640px) {
+  .header {
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md) var(--spacing-lg);
+  }
+
+  .pads {
+    gap: var(--spacing-sm);
+    padding: var(--spacing-md);
+  }
+}
 </style>
 
 <script setup>

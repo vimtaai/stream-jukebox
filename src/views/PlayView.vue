@@ -18,6 +18,13 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
   padding: var(--spacing-xl) var(--spacing-2xl);
 }
+
+@media (max-width: 640px) {
+  .play-view {
+    gap: var(--spacing-lg);
+    padding: var(--spacing-lg) var(--spacing-md);
+  }
+}
 </style>
 
 <script setup>

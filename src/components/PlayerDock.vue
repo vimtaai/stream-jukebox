@@ -202,6 +202,24 @@
   mask: var(--icon) center / contain no-repeat;
   width: 24px;
 }
+
+/* Phones: one row of players at the right, swiped sideways, never stacked. */
+@media (max-width: 640px) {
+  .dock {
+    left: var(--spacing-md);
+    right: var(--spacing-md);
+  }
+
+  .players {
+    flex-wrap: nowrap;
+    margin-left: auto;
+    max-width: 100%;
+    overflow-x: auto;
+    pointer-events: auto;
+    scrollbar-width: none;
+    width: max-content;
+  }
+}
 </style>
 
 <script setup>

@@ -59,6 +59,15 @@ select {
 .rename {
   padding: 0 var(--spacing-xl);
 }
+
+@media (max-width: 640px) {
+  select,
+  .rename {
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+}
 </style>
 
 <script setup>

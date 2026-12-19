@@ -2,7 +2,7 @@
   <header class="top-bar">
     <strong class="brand">Jukebox</strong>
     <div class="actions">
-      <ScenePicker />
+      <ScenePicker class="picker" />
       <button
         type="button"
         :class="{ 'icon-button': true, 'edit-toggle': true, selected: editing }"
@@ -86,9 +86,20 @@ button {
     padding-inline: var(--spacing-lg);
   }
 
-  .brand,
-  .fade-all kbd {
+  .brand {
     display: none;
+  }
+
+  .actions {
+    flex: 1;
+    flex-wrap: nowrap;
+    gap: var(--spacing-sm);
+    margin-left: 0;
+  }
+
+  .picker {
+    flex: 1;
+    min-width: 0;
   }
 }
 </style>
